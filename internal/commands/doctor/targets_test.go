@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -84,5 +85,37 @@ func TestResolveDoctorTargetsNoTargetListsNamespace(t *testing.T) {
 	}
 	if targeted || len(got) != len(all) || *listed != 1 {
 		t.Fatalf("want namespace-wide (%d), got targeted=%v len=%d listed=%d", len(all), targeted, len(got), *listed)
+	}
+}
+
+func TestResolveDoctorTargetsDeploymentIDSelectsOneDeployment(t *testing.T) {
+	want := api.Deployment{DeploymentID: uuid.New()}
+	other := api.Deployment{DeploymentID: uuid.New()}
+	listed := stubTargets(t, func(depID, app, _ string) (string, error) {
+		if depID != want.DeploymentID.String() || app != "" {
+			t.Fatalf("resolver got depID=%q app=%q", depID, app)
+		}
+		return depID, nil
+	}, []api.Deployment{other, want})
+
+	got, _, targeted, err := resolveDoctorTargets(doctorInput{DeploymentID: want.DeploymentID.String()})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !targeted || len(got) != 1 || got[0].DeploymentID != want.DeploymentID {
+		t.Fatalf("want only %s targeted, got targeted=%v %v", want.DeploymentID, targeted, got)
+	}
+	if *listed != 0 {
+		t.Fatalf("--deployment-id must not list the namespace, listed %d times", *listed)
+	}
+}
+
+func TestResolveDoctorTargetsLoadFailureIsWrapped(t *testing.T) {
+	missing := uuid.New().String()
+	stubTargets(t, func(string, string, string) (string, error) { return missing, nil }, nil)
+
+	_, _, _, err := resolveDoctorTargets(doctorInput{App: "ghost-deploy"})
+	if err == nil || !strings.Contains(err.Error(), "failed to load deployment "+missing) {
+		t.Fatalf("want a wrapped load error naming %s, got %v", missing, err)
 	}
 }
