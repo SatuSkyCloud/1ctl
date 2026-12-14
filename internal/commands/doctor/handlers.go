@@ -239,15 +239,25 @@ func deploymentHealthIssues(entry doctorDeploymentReport) []string {
 
 // --- Target resolution --------------------------------------------------
 
+// Seams for tests; production code uses the real resolver and API client.
+var (
+	resolveDeploymentID = deploy.ResolveDeploymentID
+	getDeployment       = api.GetDeployment
+	listDeployments     = api.ListDeployments
+)
+
+// resolveDoctorTargets returns the deployments to diagnose. Any of
+// --deployment-id, --app or --config selects exactly one deployment (an
+// unknown app is an error); with none of them the whole namespace is listed.
 func resolveDoctorTargets(in doctorInput) ([]api.Deployment, string, bool, error) {
 	healthPath := strings.TrimSpace(in.HealthPath)
 
-	if in.DeploymentID != "" || in.Config != "" {
-		deploymentID, err := deploy.ResolveDeploymentID(in.DeploymentID, in.App, in.Config)
+	if in.DeploymentID != "" || in.App != "" || in.Config != "" {
+		deploymentID, err := resolveDeploymentID(in.DeploymentID, in.App, in.Config)
 		if err != nil {
 			return nil, "", false, err
 		}
-		deployment, err := api.GetDeployment(deploymentID)
+		deployment, err := getDeployment(deploymentID)
 		if err != nil {
 			return nil, "", false, utils.NewError(fmt.Sprintf("failed to load deployment %s: %s", deploymentID, err.Error()), nil)
 		}
@@ -259,7 +269,7 @@ func resolveDoctorTargets(in doctorInput) ([]api.Deployment, string, bool, error
 		return []api.Deployment{*deployment}, healthPath, true, nil
 	}
 
-	deployments, err := api.ListDeployments()
+	deployments, err := listDeployments()
 	if err != nil {
 		return nil, "", false, utils.NewError(fmt.Sprintf("failed to list deployments: %s", err.Error()), nil)
 	}
