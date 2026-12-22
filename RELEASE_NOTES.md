@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 0.18.5 (22-12-2026)
+
+A `1ctl doctor` fix and a Go security update. No change to other commands, flags or output.
+
+* `1ctl doctor --app <name>` now checks only that app's deployment, reports an
+  unknown app as an error, and keeps the HTTP smoke check targeted, instead of
+  scanning the whole namespace
+  ([#154](https://github.com/SatuSkyCloud/1ctl/issues/154),
+  [#160](https://github.com/SatuSkyCloud/1ctl/pull/160)).
+* Built with Go 1.26.12 and `golang.org/x/net` v0.64.0 for upstream security fixes
+  GO-2026-7049, GO-2026-7051 and GO-2026-7052.
+
 ## Version 0.18.4 (26-11-2026)
 
 Images without a numeric `USER` no longer need `USER 1000` in the Dockerfile
