@@ -4716,6 +4716,185 @@
     {
       "path": [
         "postgres",
+        "extensions"
+      ],
+      "name": "extensions",
+      "aliases": [
+        "ext"
+      ],
+      "usage": "Show, enable or disable Postgres extensions per database",
+      "hidden": false,
+      "argsUsage": "",
+      "aritySource": "argsUsage",
+      "arguments": [],
+      "minArgs": 0,
+      "maxArgs": 0,
+      "flags": [
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "postgres",
+        "extensions",
+        "list"
+      ],
+      "name": "list",
+      "aliases": [],
+      "usage": "List extensions per database",
+      "hidden": false,
+      "argsUsage": "\u003ccluster\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "cluster",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [
+        {
+          "name": "database",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Show only this database",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "postgres",
+        "extensions",
+        "enable"
+      ],
+      "name": "enable",
+      "aliases": [],
+      "usage": "Enable an allowed extension in one database",
+      "hidden": false,
+      "argsUsage": "\u003ccluster\u003e \u003cextension\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "cluster",
+          "required": true,
+          "variadic": false
+        },
+        {
+          "name": "extension",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "flags": [
+        {
+          "name": "database",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Database to change (needed when the cluster has more than one)",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "postgres",
+        "extensions",
+        "disable"
+      ],
+      "name": "disable",
+      "aliases": [],
+      "usage": "Disable an extension; it fails while tables still use it",
+      "hidden": false,
+      "argsUsage": "\u003ccluster\u003e \u003cextension\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "cluster",
+          "required": true,
+          "variadic": false
+        },
+        {
+          "name": "extension",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "flags": [
+        {
+          "name": "database",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Database to change (needed when the cluster has more than one)",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "postgres",
         "storage-classes"
       ],
       "name": "storage-classes",

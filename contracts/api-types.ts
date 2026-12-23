@@ -1412,6 +1412,55 @@ export interface StorageClassInfo {
 }
 
 //////////
+// source: postgres_extensions.go
+
+export interface PostgresExtension {
+  name: string;
+  default_version?: string;
+  installed_version?: string;
+}
+export interface PostgresAllowedExtension {
+  name: string;
+  available: boolean;
+  default_version?: string;
+  installed_version?: string;
+  desired?: boolean;
+}
+export interface PostgresExtensionApply {
+  state: string;
+  message?: string;
+}
+export interface PostgresDatabaseExtensions {
+  name: string;
+  owner: string;
+  allowed: PostgresAllowedExtension[];
+  installed: PostgresExtension[];
+  object?: PostgresExtensionApply;
+  error?: string;
+}
+export interface PostgresExtensions {
+  storage_id: string;
+  server_version_num: number /* int */;
+  allowed_extensions: string[];
+  self_service_extensions: string[];
+  databases: PostgresDatabaseExtensions[];
+  truncated: boolean;
+}
+export interface SetPostgresExtensionRequest {
+  database: string;
+  name: string;
+  enabled: boolean;
+}
+export interface PostgresExtensionChange {
+  storage_id: string;
+  database: string;
+  name: string;
+  enabled: boolean;
+  changed: boolean;
+  projection_status: string;
+}
+
+//////////
 // source: token.go
 
 export interface CLIToken {

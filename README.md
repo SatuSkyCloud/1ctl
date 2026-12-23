@@ -493,6 +493,10 @@ updates, ACL users, credential rotation, metrics, logs, and current limitations.
 1ctl postgres firewall add <storage-id> --cidr 203.0.113.10/32 --description "office"
 1ctl postgres firewall disable <storage-id> <rule-id>
 
+# Show and enable extensions such as vector
+1ctl postgres extensions list <storage-id>
+1ctl postgres extensions enable <storage-id> vector --database app
+
 # Re-apply resources or destroy the cluster
 1ctl postgres redeploy <storage-id>
 1ctl postgres delete <storage-id> --yes

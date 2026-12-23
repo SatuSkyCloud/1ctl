@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
+	"time"
 
 	"1ctl/internal/api"
 	satuskyctx "1ctl/internal/context"
@@ -31,6 +33,14 @@ func handleLogs(ctx context.Context, in logsInput) error {
 		return utils.NewError(fmt.Sprintf("failed to get logs: %s", err.Error()), nil)
 	}
 
+	// The platform may return the replicas' lines interleaved out of order.
+	// Stable, so lines that share a timestamp keep the order they arrived in.
+	sort.SliceStable(logs, func(i, j int) bool { return logs[i].Timestamp.Before(logs[j].Timestamp) })
+
+	if utils.TryPrintJSON(newStoredLogsReport(deploymentID, logs, meta)) {
+		return nil
+	}
+
 	if meta != nil {
 		switch {
 		case meta.Degraded:
@@ -51,17 +61,51 @@ func handleLogs(ctx context.Context, in logsInput) error {
 	utils.PrintHeader("Pod Logs")
 	for _, log := range logs {
 		timestamp := log.Timestamp.Format("2006-01-02 15:04:05")
-		podName := log.PodName
-		if podName == "" {
-			podName = "unknown"
+		// Format: [timestamp] [pod-name] message. The platform does not always
+		// supply the pod name; leave it out then instead of printing a placeholder.
+		if log.PodName == "" {
+			fmt.Printf("[%s] %s\n", timestamp, log.Message)
+			continue
 		}
-
-		// Format: [timestamp] [pod-name] message
-		fmt.Printf("[%s] [%s] %s\n", timestamp, podName, log.Message)
+		fmt.Printf("[%s] [%s] %s\n", timestamp, log.PodName, log.Message)
 	}
 	utils.PrintDivider()
 	fmt.Printf("Showing last %d lines\n", len(logs))
 	return nil
+}
+
+// storedLogsReport is the -o json form of stored logs. Records are sorted by
+// timestamp, oldest first, and Logs is always an array.
+type storedLogsReport struct {
+	DeploymentID   string            `json:"deployment_id"`
+	Source         string            `json:"source"`
+	Degraded       bool              `json:"degraded"`
+	FallbackReason string            `json:"fallback_reason,omitempty"`
+	FallbackSource string            `json:"fallback_source,omitempty"`
+	Count          int               `json:"count"`
+	Logs           []storedLogRecord `json:"logs"`
+}
+
+type storedLogRecord struct {
+	Timestamp time.Time `json:"timestamp"`
+	PodName   string    `json:"pod_name,omitempty"`
+	Container string    `json:"container,omitempty"`
+	Level     string    `json:"level,omitempty"`
+	Message   string    `json:"message"`
+}
+
+func newStoredLogsReport(deploymentID string, logs []api.DeploymentLog, meta *api.DeploymentLogsMeta) storedLogsReport {
+	report := storedLogsReport{DeploymentID: deploymentID, Count: len(logs), Logs: make([]storedLogRecord, 0, len(logs))}
+	if meta != nil {
+		report.Source, report.Degraded = meta.Source, meta.Degraded
+		report.FallbackReason, report.FallbackSource = meta.FallbackReason, meta.FallbackSource
+	}
+	for _, log := range logs {
+		report.Logs = append(report.Logs, storedLogRecord{
+			Timestamp: log.Timestamp, PodName: log.PodName, Container: log.Container, Level: log.Level, Message: log.Message,
+		})
+	}
+	return report
 }
 
 func handleLogsStream(ctx context.Context, in logsStreamInput) error {

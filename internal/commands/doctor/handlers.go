@@ -3,7 +3,10 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
 	"1ctl/internal/api"
 	"1ctl/internal/config"
@@ -27,6 +30,8 @@ type doctorReport struct {
 	// iterate over null" on exactly the runs a caller most wants to script.
 	// An empty issues list is meaningful output for a diagnostic.
 	Issues []string `json:"issues"`
+	// Notes explain signals that look bad but are not a fault on their own.
+	Notes []string `json:"notes"`
 }
 
 type doctorDeploymentReport struct {
@@ -36,6 +41,58 @@ type doctorDeploymentReport struct {
 	Status       string                       `json:"status"`
 	DomainStatus *api.DomainStatusResponse    `json:"domain_status,omitempty"`
 	Smoke        *deploy.PublicURLSmokeResult `json:"smoke,omitempty"`
+	// HTTPProbes names both HTTP checks. They run from different networks and
+	// at different times, so they may disagree (#159).
+	HTTPProbes []httpProbe `json:"http_probes,omitempty"`
+}
+
+// httpProbe is one HTTP observation of a deployment. Scheme, Path and URL are
+// empty when the platform did not report them.
+type httpProbe struct {
+	// Origin is "platform" (made by SatuSky) or "this_machine" (made by 1ctl).
+	Origin     string `json:"origin"`
+	OK         bool   `json:"ok"`
+	Method     string `json:"method,omitempty"`
+	URL        string `json:"url,omitempty"`
+	Scheme     string `json:"scheme,omitempty"`
+	Path       string `json:"path,omitempty"`
+	StatusCode int    `json:"status_code,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	// ObservedAt is when 1ctl received the result.
+	ObservedAt time.Time `json:"observed_at"`
+}
+
+const (
+	probeOriginPlatform    = "platform"
+	probeOriginThisMachine = "this_machine"
+)
+
+func newHTTPProbe(origin, method, rawURL string, ok bool, statusCode int, reason string, at time.Time) httpProbe {
+	probe := httpProbe{Origin: origin, OK: ok, Method: method, URL: rawURL, StatusCode: statusCode, Reason: reason, ObservedAt: at.UTC()}
+	if parsed, err := url.Parse(rawURL); err == nil && rawURL != "" {
+		probe.Scheme, probe.Path = parsed.Scheme, parsed.Path
+		if probe.Path == "" {
+			probe.Path = "/"
+		}
+	}
+	return probe
+}
+
+// smokeOverridesPlatformHTTP reports whether this machine reached the public
+// URL although the platform's own check did not. The app is publicly reachable
+// then, so the platform result is explained in a note and is not an issue.
+func smokeOverridesPlatformHTTP(entry doctorDeploymentReport) bool {
+	return entry.Smoke != nil && entry.Smoke.Ready && entry.DomainStatus != nil &&
+		entry.DomainStatus.Reachability.Checked && !entry.DomainStatus.Reachability.Reachable
+}
+
+func deploymentHealthNotes(entry doctorDeploymentReport) []string {
+	if !smokeOverridesPlatformHTTP(entry) {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s: the platform's own check failed (%s), but this machine reached the public URL, so the app is reachable from here. "+
+		"This usually means the platform's DNS does not see the hostname yet, or still remembers an earlier failed lookup. Run doctor again in a few minutes.",
+		entry.AppLabel, domainHTTPText(entry.DomainStatus.Reachability))}
 }
 
 // --- Handlers -----------------------------------------------------------
@@ -64,6 +121,7 @@ func handleDoctor(ctx context.Context, in doctorInput) error {
 		// not reach.
 		Deployments: []doctorDeploymentReport{},
 		Issues:      []string{},
+		Notes:       []string{},
 	}
 
 	if zones, err := api.GetAvailableZones(); err != nil {
@@ -108,11 +166,18 @@ func handleDoctor(ctx context.Context, in doctorInput) error {
 				report.Issues = append(report.Issues, fmt.Sprintf("%s domain status: %s", dep.AppLabel, dsErr.Error()))
 			} else {
 				entry.DomainStatus = ds
+				if r := ds.Reachability; r.Checked {
+					// The platform does not say which method it used.
+					entry.HTTPProbes = append(entry.HTTPProbes, newHTTPProbe(probeOriginPlatform, "", r.URL, r.Reachable, r.StatusCode, r.Message, time.Now()))
+				}
 			}
 
 			if runSmoke {
 				result := smokeDeploymentURL(resolvedDomain, smokePath, strictSmoke)
 				entry.Smoke = result
+				if result != nil {
+					entry.HTTPProbes = append(entry.HTTPProbes, newHTTPProbe(probeOriginThisMachine, http.MethodGet, "https://"+resolvedDomain+result.Path, result.Ready, result.StatusCode, result.Reason, time.Now()))
+				}
 				if result != nil && !result.Ready {
 					report.Issues = append(report.Issues, fmt.Sprintf("%s smoke: %s", dep.AppLabel, result.Reason))
 				}
@@ -120,6 +185,7 @@ func handleDoctor(ctx context.Context, in doctorInput) error {
 		}
 
 		report.Issues = append(report.Issues, deploymentHealthIssues(entry)...)
+		report.Notes = append(report.Notes, deploymentHealthNotes(entry)...)
 		report.Deployments = append(report.Deployments, entry)
 	}
 
@@ -149,18 +215,12 @@ func handleDoctor(ctx context.Context, in doctorInput) error {
 					utils.PrintStatusLine("  Route", domainRouteText(dep.DomainStatus.Route))
 					utils.PrintStatusLine("  DNS", domainDNSText(dep.DomainStatus.DNS))
 					utils.PrintStatusLine("  TLS", domainTLSText(dep.DomainStatus.TLS))
-					utils.PrintStatusLine("  HTTP", domainHTTPText(dep.DomainStatus.Reachability))
-				}
-				if dep.Smoke != nil {
-					if dep.Smoke.Ready {
-						if dep.Smoke.Path != "" {
-							utils.PrintStatusLine("  Smoke", fmt.Sprintf("ok at %s%s", "https://"+dep.Domain, dep.Smoke.Path))
-						} else {
-							utils.PrintStatusLine("  Smoke", fmt.Sprintf("ok at https://%s", dep.Domain))
-						}
-					} else {
-						utils.PrintStatusLine("  Smoke", "failed: "+dep.Smoke.Reason)
+					if !dep.DomainStatus.Reachability.Checked {
+						utils.PrintStatusLine("  HTTP from the platform", domainHTTPText(dep.DomainStatus.Reachability))
 					}
+				}
+				for _, probe := range dep.HTTPProbes {
+					utils.PrintStatusLine("  "+probeLabel(probe), probeText(probe))
 				}
 			} else {
 				// Deliberately not "not attached": that phrase is reserved for
@@ -171,6 +231,9 @@ func handleDoctor(ctx context.Context, in doctorInput) error {
 		}
 	}
 
+	for _, note := range report.Notes {
+		utils.PrintInfo("Note: %s", note)
+	}
 	if len(report.Issues) > 0 {
 		utils.PrintWarning("Issues found:")
 		for _, issue := range report.Issues {
@@ -230,7 +293,7 @@ func deploymentHealthIssues(entry doctorDeploymentReport) []string {
 	// Doctor always requests the probe, so Checked is true on its own path.
 	// The guard is defensive: a DomainStatus obtained without probing must not
 	// be read as "unreachable" when it simply was not measured.
-	if entry.DomainStatus.Reachability.Checked && !entry.DomainStatus.Reachability.Reachable {
+	if entry.DomainStatus.Reachability.Checked && !entry.DomainStatus.Reachability.Reachable && !smokeOverridesPlatformHTTP(entry) {
 		issues = append(issues, fmt.Sprintf("%s http: %s", label, domainHTTPText(entry.DomainStatus.Reachability)))
 	}
 
@@ -327,6 +390,30 @@ func domainTLSText(status api.TLSStatusResponse) string {
 		return fmt.Sprintf("%s - %s", status.Status, status.Message)
 	}
 	return string(status.Status)
+}
+
+func probeLabel(probe httpProbe) string {
+	if probe.Origin == probeOriginPlatform {
+		return "HTTP from the platform"
+	}
+	return "HTTP from this machine"
+}
+
+func probeText(probe httpProbe) string {
+	outcome := "ok"
+	if !probe.OK {
+		outcome = "failed"
+	}
+	if probe.StatusCode > 0 {
+		outcome += fmt.Sprintf(" (HTTP %d)", probe.StatusCode)
+	}
+	if target := strings.TrimSpace(probe.Method + " " + probe.URL); target != "" {
+		outcome += ": " + target
+	}
+	if probe.Reason != "" {
+		outcome += " - " + probe.Reason
+	}
+	return outcome + ", checked " + probe.ObservedAt.Format(time.RFC3339)
 }
 
 func domainHTTPText(status api.DomainReachabilityStatus) string {
