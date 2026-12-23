@@ -42,6 +42,7 @@ var apiTypeFiles = []string{
 	"notifications.go",
 	"org.go",
 	"postgres.go",
+	"postgres_extensions.go",
 	"token.go",
 	"user.go",
 	"valkey.go",
