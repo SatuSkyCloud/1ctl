@@ -96,7 +96,7 @@ func ResolveIngressID(deploymentID string) string {
 //   - No domain: deployment was accepted, print its acceptance.
 //   - Domain but URL not ready: print acceptance + warning + next-step hint.
 //   - Domain and URL ready: run HTTP smoke probe (polls up to 30s).
-func ReportDeployResult(appLabel, deploymentID, domain string, ready PublicURLReadiness, smokePath string, strictSmoke bool) error {
+func ReportDeployResult(appLabel, deploymentID, domain string, ready PublicURLReadiness, smokePath string, strictSmoke bool, confirmRelease func() error) error {
 	utils.PrintStatusLine("Deployment ID", deploymentID)
 
 	if !ready.Ready || domain == "" {
@@ -129,6 +129,11 @@ func ReportDeployResult(appLabel, deploymentID, domain string, ready PublicURLRe
 	}
 
 	if smoke.Ready {
+		if confirmRelease != nil {
+			if err := confirmRelease(); err != nil {
+				return err
+			}
+		}
 		utils.PrintSuccess("Public smoke check for %s succeeded at: https://%s", appLabel, domain)
 		if smoke.Path != "" {
 			utils.PrintInfo("Verified: %s%s", smokeURL, smoke.Path)

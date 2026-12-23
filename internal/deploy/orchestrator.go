@@ -157,6 +157,7 @@ func deployAtomicIntentWithClient(opts DeploymentOptions, image, projectName, us
 		DeploymentID: api.ToUUID(accepted.DeploymentID),
 		AppLabel:     accepted.AppLabel,
 		Intent:       accepted,
+		Image:        intent.Deployment.Image,
 	}
 	if opts.Domain == "" {
 		return response, nil
