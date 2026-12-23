@@ -278,6 +278,8 @@ type CreateDeploymentResponse struct {
 	// Intent is populated only for the atomic desired-state workflow. It is
 	// intentionally not serialized as part of legacy API responses.
 	Intent *DeploymentIntentAccepted `json:"-"`
+	// Image is the image reference submitted with Intent.
+	Image string `json:"-"`
 }
 
 // DeploymentVersion represents a single release in the deployment version history.
