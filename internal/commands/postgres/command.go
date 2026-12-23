@@ -138,6 +138,7 @@ func Command() *cli.Command {
 			postgresDestroyCommand(),
 			postgresUsersCommand(),
 			postgresFirewallCommand(),
+			postgresExtensionsCommand(),
 			postgresStorageClassesCommand(),
 		},
 	}
