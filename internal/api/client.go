@@ -641,8 +641,12 @@ func ValidateDeploymentWaitMode(mode string) (DeploymentWaitMode, error) {
 // small so callers can opt into a successful public health probe without
 // treating DNS or route progress as application verification.
 type DeploymentWaitOptions struct {
-	Mode              DeploymentWaitMode
-	Generation        int64
+	Mode       DeploymentWaitMode
+	Generation int64
+	// Image is the image this command submitted with Generation. When set, the
+	// wait fails as superseded once a newer generation runs another image, so a
+	// later release can never make this one look successful (#163).
+	Image             string
 	PollInterval      time.Duration
 	VerifyApplication func() bool
 	// VerifyUnconfiguredApplication proves an app that has no readiness probe
@@ -751,6 +755,14 @@ func WaitForDeploymentWithOptions(deploymentID string, timeout time.Duration, op
 			status = &DeploymentStatus{}
 		}
 
+		if supersededErr := CheckDeploymentSuperseded(deploymentID, options.Generation, options.Image); supersededErr != nil {
+			if isTransientWaitError(supersededErr) {
+				time.Sleep(pollInterval)
+				continue
+			}
+			return nil, supersededErr
+		}
+
 		if options.Generation > 0 {
 			generationStatus, generationErr := getDeploymentStatus(deploymentID, options.Generation)
 			if generationErr != nil {
@@ -779,11 +791,19 @@ func WaitForDeploymentWithOptions(deploymentID string, timeout time.Duration, op
 		if mode == DeploymentWaitModeApplication {
 			var verified bool
 			if evaluation, verified = applyApplicationVerification(evaluation, options); verified {
-				status.Progress = 100
-				return status, nil
+				evaluation = deploymentReadinessEvaluation{Ready: true}
 			}
 		}
 		if evaluation.Ready {
+			// Repeated after the evidence was gathered: a newer release may be
+			// what answered.
+			if supersededErr := CheckDeploymentSuperseded(deploymentID, options.Generation, options.Image); supersededErr != nil {
+				if isTransientWaitError(supersededErr) {
+					time.Sleep(pollInterval)
+					continue
+				}
+				return nil, supersededErr
+			}
 			status.Progress = 100
 			return status, nil
 		}
@@ -822,6 +842,37 @@ func WaitForDeploymentWithOptions(deploymentID string, timeout time.Duration, op
 			pollInterval = remaining
 		}
 		time.Sleep(pollInterval)
+	}
+}
+
+// DeploymentSupersededCode identifies a deploy that another release replaced
+// before it was verified.
+const DeploymentSupersededCode = "DEPLOYMENT_SUPERSEDED"
+
+// CheckDeploymentSuperseded returns an error when a generation newer than the
+// submitted one runs another image. The generation alone is not evidence: a
+// restart, a scale, an environment change or a platform move also raises it
+// while the submitted image keeps running.
+func CheckDeploymentSuperseded(deploymentID string, generation int64, image string) error {
+	if generation <= 0 || image == "" {
+		return nil
+	}
+	current, err := GetDeployment(deploymentID)
+	if err != nil {
+		return err
+	}
+	if current.DesiredGeneration <= generation || current.Image == "" || current.Image == image {
+		return nil
+	}
+	return &HTTPStatusError{
+		Code: DeploymentSupersededCode,
+		Message: fmt.Sprintf("superseded: generation %d was replaced by generation %d, which runs another image, before it was verified",
+			generation, current.DesiredGeneration),
+		Details: map[string]interface{}{
+			"requested_generation": generation, "current_generation": current.DesiredGeneration,
+			"requested_image": image, "current_image": current.Image,
+		},
+		Remediation: []string{"check which release should be live with '1ctl app status'", "deploy again if this image should replace the current one"},
 	}
 }
 

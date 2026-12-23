@@ -63,7 +63,7 @@ func handleDeploy(ctx context.Context, in DeployInput) error {
 		return fmt.Errorf("deployment failed: %w", err)
 	}
 	if resp.Intent != nil {
-		return reportAtomicIntent(resp.Intent, merged.Wait, merged.WaitMode, merged.HealthPath, merged.StrictSmoke)
+		return reportAtomicIntent(resp.Intent, resp.Image, merged.Wait, merged.WaitMode, merged.HealthPath, merged.StrictSmoke)
 	}
 
 	ingressID := ""
@@ -98,10 +98,10 @@ func handleDeploy(ctx context.Context, in DeployInput) error {
 			return utils.NewError("deployment public URL remains unverified: "+publicURL.Reason, nil)
 		}
 	}
-	return deploypkg.ReportDeployResult(resp.AppLabel, resp.DeploymentID.String(), resp.Domain, publicURL, merged.HealthPath, merged.StrictSmoke)
+	return deploypkg.ReportDeployResult(resp.AppLabel, resp.DeploymentID.String(), resp.Domain, publicURL, merged.HealthPath, merged.StrictSmoke, nil)
 }
 
-func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, wait bool, waitMode, healthPath string, strictSmoke bool) error {
+func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, image string, wait bool, waitMode, healthPath string, strictSmoke bool) error {
 	if !wait && utils.TryPrintJSON(map[string]interface{}{"mode": "atomic", "intent": accepted}) {
 		return nil
 	}
@@ -129,14 +129,28 @@ func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, wait bool, waitM
 	if mode == api.DeploymentWaitModeWorkload && !utils.IsJSONOutput() {
 		utils.PrintWarning("--wait-mode workload bypasses application verification; success only means the reconciled workload is available.")
 	}
-	waitOptions := api.DeploymentWaitOptions{Mode: mode, Generation: accepted.Generation}
+	waitOptions := api.DeploymentWaitOptions{Mode: mode, Generation: accepted.Generation, Image: image}
 	var ingress *api.Ingress
 	verifier := attachPublicVerifier(&waitOptions, accepted.DeploymentID, healthPath)
 	final, err := api.WaitForDeploymentWithOptions(accepted.DeploymentID, 5*time.Minute, waitOptions)
 	if err != nil {
 		return err
 	}
-	structured := map[string]interface{}{"mode": "atomic", "intent": accepted, "readiness": final, "wait_mode": mode}
+	confirmRelease := func() error {
+		return api.CheckDeploymentSuperseded(accepted.DeploymentID, accepted.Generation, image)
+	}
+	readyGeneration := accepted.Generation
+	if final.Readiness != nil && final.Readiness.Reconciliation.Generation > readyGeneration {
+		readyGeneration = final.Readiness.Reconciliation.Generation
+	}
+	if !utils.IsJSONOutput() {
+		if readyGeneration > accepted.Generation {
+			utils.PrintInfo("Generation %d is ready. It is newer than the requested generation %d, but it runs the same image.", readyGeneration, accepted.Generation)
+		} else {
+			utils.PrintStatusLine("Ready generation", fmt.Sprintf("%d", readyGeneration))
+		}
+	}
+	structured := map[string]interface{}{"requested_generation": accepted.Generation, "ready_generation": readyGeneration, "mode": "atomic", "intent": accepted, "readiness": final, "wait_mode": mode}
 	if verifier != nil && verifier.Reached {
 		// Keep the client proof separate from the server's potentially
 		// unconfigured probe state.
@@ -172,13 +186,18 @@ func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, wait bool, waitM
 			return utils.NewError("application is ready but public URL remains unverified: "+publicURL.Reason, nil)
 		}
 		structured["public_url"] = map[string]interface{}{"domain": ingress.DomainName, "dns_and_route_verified": publicURL.Ready}
+		// The public URL wait above can take minutes; another release may have
+		// taken over since.
+		if err := confirmRelease(); err != nil {
+			return err
+		}
 		if utils.TryPrintJSON(structured) {
 			return nil
 		}
 		if !utils.IsJSONOutput() {
 			printWaitSuccess(accepted.AppLabel, mode, final, verifier, healthPath)
 		}
-		return deploypkg.ReportDeployResult(accepted.AppLabel, accepted.DeploymentID, host, publicURL, healthPath, strictSmoke)
+		return deploypkg.ReportDeployResult(accepted.AppLabel, accepted.DeploymentID, host, publicURL, healthPath, strictSmoke, confirmRelease)
 	}
 	structured["public_url"] = map[string]interface{}{"dns_and_route_verified": false, "reason": "no public hostname observed"}
 	if utils.TryPrintJSON(structured) {

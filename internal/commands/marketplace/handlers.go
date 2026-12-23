@@ -135,7 +135,7 @@ func handleMarketplaceDeploy(ctx context.Context, in marketplaceDeployInput) err
 		return nil
 	}
 	return deploypkg.ReportDeployResult(resp.AppLabel, resp.DeploymentID.String(), resp.Domain,
-		deploypkg.PublicURLReadiness{Ready: false, Reason: "deployment accepted; readiness was not verified"}, "", false)
+		deploypkg.PublicURLReadiness{Ready: false, Reason: "deployment accepted; readiness was not verified"}, "", false, nil)
 }
 
 func resolveMarketplaceMachineReferences(references []string, lookup func(string) (*api.Machine, error)) ([]string, error) {
