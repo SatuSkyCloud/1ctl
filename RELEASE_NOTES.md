@@ -1,6 +1,6 @@
 # Release Notes
 
-## Version 0.19.0 (24-12-2026)
+## Version 0.19.0 (23-12-2026)
 
 Deploy results you can trust in CI, JSON logs, a clearer `doctor`, and a new command
 for Postgres extensions.
