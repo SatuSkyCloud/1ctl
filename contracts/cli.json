@@ -1618,6 +1618,121 @@
     },
     {
       "path": [
+        "builds"
+      ],
+      "name": "builds",
+      "aliases": [
+        "build"
+      ],
+      "usage": "Inspect a queued, running or finished cloud build by ID",
+      "description": "The build ID is printed by '1ctl deploy' as soon as the build is queued.\nA build is visible only to the user and organization that started it.",
+      "category": "Core workflow",
+      "hidden": false,
+      "argsUsage": "",
+      "aritySource": "argsUsage",
+      "arguments": [],
+      "minArgs": 0,
+      "maxArgs": 0,
+      "flags": [
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "builds",
+        "status"
+      ],
+      "name": "status",
+      "aliases": [],
+      "usage": "Show the state, image and error of a build",
+      "hidden": false,
+      "argsUsage": "\u003cbuild-id\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "build-id",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "builds",
+        "logs"
+      ],
+      "name": "logs",
+      "aliases": [],
+      "usage": "Show the log of a build",
+      "hidden": false,
+      "argsUsage": "\u003cbuild-id\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "build-id",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [
+        {
+          "name": "follow",
+          "aliases": [
+            "f"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "default": "false",
+          "usage": "Keep printing new lines until the build ends; exits non-zero if it fails",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
         "logs"
       ],
       "name": "logs",

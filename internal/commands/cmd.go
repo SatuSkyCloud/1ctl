@@ -11,6 +11,7 @@ import (
 	"1ctl/internal/commands/admin"
 	"1ctl/internal/commands/audit"
 	"1ctl/internal/commands/auth"
+	"1ctl/internal/commands/builds"
 	"1ctl/internal/commands/chat"
 	"1ctl/internal/commands/cluster"
 	"1ctl/internal/commands/completion"
@@ -69,6 +70,9 @@ func PricingCommand() *cli.Command { return pricing.Command() }
 
 // CreditsCommand returns the "1ctl credits" command tree.
 func CreditsCommand() *cli.Command { return credits.Command() }
+
+// BuildsCommand returns the "1ctl builds" command tree.
+func BuildsCommand() *cli.Command { return builds.Command() }
 
 // LogsCommand returns the "1ctl logs" command tree.
 func LogsCommand() *cli.Command { return logs.Command() }

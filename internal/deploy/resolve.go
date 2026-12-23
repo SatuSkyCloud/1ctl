@@ -12,6 +12,10 @@ import (
 	"1ctl/internal/context"
 )
 
+// firstBuildHint covers a new app whose image is still building: the platform
+// has no app record until the first deployment is submitted.
+const firstBuildHint = "\nIf its first build is still running, use '1ctl builds status <build-id>'"
+
 // ResolveDeploymentID returns the deployment ID to use for a command.
 // Precedence: explicit depID > appFlag > lookup by app name from config file.
 // Mirrors the original resolveDeploymentID in internal/commands/resolve.go
@@ -32,7 +36,7 @@ func ResolveDeploymentID(depID, appFlag, configArg string) (string, error) {
 			if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusNotFound {
 				return "", fmt.Errorf("resolve app %q in organization %s: %w", appFlag, ns, err)
 			}
-			return "", fmt.Errorf("app %q not found in organization %s\nRun '1ctl app list' to see deployed apps", appFlag, ns)
+			return "", fmt.Errorf("app %q not found in organization %s\nRun '1ctl app list' to see deployed apps%s", appFlag, ns, firstBuildHint)
 		}
 		return dep.DeploymentID.String(), nil
 	}
@@ -63,7 +67,7 @@ func ResolveDeploymentID(depID, appFlag, configArg string) (string, error) {
 		if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusNotFound {
 			return "", fmt.Errorf("resolve app %q in organization %s: %w", cfg.App.Name, ns, err)
 		}
-		return "", fmt.Errorf("app %q not found in organization %s\nRun '1ctl deploy' first or pass --deployment-id\nRun '1ctl app list' to see deployed apps", cfg.App.Name, ns)
+		return "", fmt.Errorf("app %q not found in organization %s\nRun '1ctl deploy' first or pass --deployment-id\nRun '1ctl app list' to see deployed apps%s", cfg.App.Name, ns, firstBuildHint)
 	}
 
 	return dep.DeploymentID.String(), nil
