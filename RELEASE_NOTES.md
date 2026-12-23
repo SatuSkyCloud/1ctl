@@ -1,5 +1,28 @@
 # Release Notes
 
+## Version 0.19.0 (24-12-2026)
+
+Deploy results you can trust in CI, JSON logs, a clearer `doctor`, and a new command
+for Postgres extensions.
+
+* `1ctl deploy --wait` exits 1 with `DEPLOYMENT_SUPERSEDED` when a release with
+  another image replaced this one before it was verified. Before, a broken build could
+  look shipped. JSON output has `requested_generation` and `ready_generation`
+  ([#163](https://github.com/SatuSkyCloud/1ctl/issues/163),
+  [#166](https://github.com/SatuSkyCloud/1ctl/pull/166)).
+* `1ctl -o json logs` prints one JSON object. Lines are sorted by time, oldest first.
+  The table no longer prints `unknown` when the pod name is not supplied
+  ([#156](https://github.com/SatuSkyCloud/1ctl/issues/156),
+  [#167](https://github.com/SatuSkyCloud/1ctl/pull/167)).
+* `1ctl doctor` labels its two HTTP checks, from the platform and from this machine,
+  with URL and time. If only the platform check fails, it explains why and no longer
+  exits 1 for it. The `HTTP` and `Smoke` lines in the table are replaced; existing JSON
+  fields are unchanged ([#159](https://github.com/SatuSkyCloud/1ctl/issues/159),
+  [#167](https://github.com/SatuSkyCloud/1ctl/pull/167)).
+* New: `1ctl postgres extensions list|enable|disable`, for example to turn on `vector`
+  ([#158](https://github.com/SatuSkyCloud/1ctl/issues/158),
+  [#168](https://github.com/SatuSkyCloud/1ctl/pull/168)).
+
 ## Version 0.18.5 (22-12-2026)
 
 A `1ctl doctor` fix and a Go security update. No change to other commands, flags or output.
