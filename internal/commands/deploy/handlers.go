@@ -113,6 +113,15 @@ func volumeGroupNotice(accepted *api.DeploymentIntentAccepted) string {
 	return fmt.Sprintf("The app can now write to its volume: its files get group %d. To leave them as they are, set volume_group = \"off\" under [app] in satusky.toml.", *accepted.VolumeGroup)
 }
 
+// removedSettingsNotice tells the user which plain settings this deploy took
+// away: a deploy replaces them as a whole. It is empty for every other deploy.
+func removedSettingsNotice(accepted *api.DeploymentIntentAccepted) string {
+	if len(accepted.RemovedEnvironmentKeys) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("This deploy removes these environment variables from the app: %s. To keep them, set them with --env or under [env] in satusky.toml.", strings.Join(accepted.RemovedEnvironmentKeys, ", "))
+}
+
 func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, image string, wait bool, waitMode, healthPath string, strictSmoke bool) error {
 	if !wait && utils.TryPrintJSON(map[string]interface{}{"mode": "atomic", "intent": accepted}) {
 		return nil
@@ -128,6 +137,9 @@ func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, image string, wa
 		}
 		if notice := volumeGroupNotice(accepted); notice != "" {
 			utils.PrintInfo("%s", notice)
+		}
+		if notice := removedSettingsNotice(accepted); notice != "" {
+			utils.PrintWarning("%s", notice)
 		}
 		if len(accepted.MissingRequiredSecrets) > 0 {
 			utils.PrintWarning("Required secret keys are not supplied by satusky.toml: %s", strings.Join(accepted.MissingRequiredSecrets, ", "))
