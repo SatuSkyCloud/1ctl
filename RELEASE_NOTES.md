@@ -1,5 +1,23 @@
 # Release Notes
 
+## Version 0.21.0 (24-12-2026)
+
+Volumes your app can write to, and a list of your newest builds.
+
+* An app can now write to its own volumes when it does not run as root. New apps get this
+  at their first deploy, existing apps at their next deploy, and `1ctl deploy` says so when
+  it changes. New setting `volume_group` under `[app]` in `satusky.toml`: `auto` (default),
+  `off`, or a group id. Set `off` for programs that refuse group-writable files, for example
+  a Postgres data directory. `1ctl volumes inspect` shows the group
+  ([#157](https://github.com/SatuSkyCloud/1ctl/issues/157),
+  [#170](https://github.com/SatuSkyCloud/1ctl/pull/170)).
+  Known limit: after a switch to an image with another uid, files the old user made with mode
+  0644 stay read-only. See the README.
+* New: `1ctl builds list` shows your newest cloud builds, so you can find a build ID again.
+  Use `--app` for one app and `--limit` for more rows. It supports `-o json`
+  ([#155](https://github.com/SatuSkyCloud/1ctl/issues/155),
+  [#170](https://github.com/SatuSkyCloud/1ctl/pull/170)).
+
 ## Version 0.20.0 (24-12-2026)
 
 Look up and follow a cloud build from any terminal.

@@ -304,6 +304,8 @@ volume_group = "off"   # or a group id, for example 1000
 
 `1ctl volumes inspect` shows the group and whether the volume is writable.
 
+Known limit: if you switch to an image that runs as another uid, files the old user made with mode 0644 stay read-only for the new one. Set `run_as_user` to the old uid, or have the app write its files group-writable (umask 0002) before you switch.
+
 In a multi-stage build, `COPY --from=build` copies files owned by root, so an app running as uid 1000 cannot write to them (for example Next.js writing `/app/.next`). Copy them with the owner the app runs as:
 
 ```dockerfile
