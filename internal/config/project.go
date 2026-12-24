@@ -53,10 +53,12 @@ type AppConfig struct {
 	// that declare a named USER (nginx, for example): the platform runs every
 	// container as non-root and the kubelet cannot verify a name against that, so
 	// the container never starts. Nil leaves the kubelet to infer the user.
-	RunAsUser    *int64 `toml:"run_as_user"`
-	Domain       string `toml:"domain"`
-	Zone         string `toml:"zone"`
-	Organization string `toml:"organization"`
+	RunAsUser *int64 `toml:"run_as_user"`
+	// VolumeGroup is the group that owns the app's volumes (#157).
+	VolumeGroup  VolumeGroup `toml:"volume_group"`
+	Domain       string      `toml:"domain"`
+	Zone         string      `toml:"zone"`
+	Organization string      `toml:"organization"`
 
 	// Backward-compat: fields below were moved to [build], [checks], or [deploy] in the v2 schema.
 	// Normalize() copies them to the preferred location when the target section is empty.
@@ -296,6 +298,9 @@ func (cfg *ProjectConfig) Validate() error {
 	}
 	if cfg.App.RunAsUser != nil && *cfg.App.RunAsUser <= 0 {
 		return fmt.Errorf("[app].run_as_user must be a positive uid (got %d): 0 is root, and the platform runs every container as non-root", *cfg.App.RunAsUser)
+	}
+	if err := ValidateVolumeGroup(string(cfg.App.VolumeGroup)); err != nil {
+		return fmt.Errorf("[app].volume_group: %w", err)
 	}
 	if cfg.legacyVolumeSet && len(cfg.Volumes) > 1 {
 		return fmt.Errorf("[volume] and [[volumes]] cannot be used together")

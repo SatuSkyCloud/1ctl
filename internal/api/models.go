@@ -484,6 +484,9 @@ type VolumeMountStatus struct {
 	Mounted        bool       `json:"mounted"`
 	Path           string     `json:"path,omitempty"`
 	Message        string     `json:"message,omitempty"`
+	RunAsUser      *int64     `json:"run_as_user,omitempty"`
+	VolumeGroup    *int64     `json:"volume_group,omitempty"`
+	Writable       string     `json:"writable,omitempty"`
 	LastObservedAt *time.Time `json:"last_observed_at,omitempty"`
 }
 

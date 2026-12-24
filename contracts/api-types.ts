@@ -239,6 +239,7 @@ export interface DeploymentIntent {
   volumes?: DeploymentIntentVolume[];
   service?: DeploymentIntentService;
   public_route?: DeploymentIntentPublicRoute;
+  volume_group?: string;
 }
 export interface DeploymentScaleRequest {
   replicas: number /* int32 */;
@@ -309,6 +310,8 @@ export interface DeploymentIntentAccepted {
   missing_required_secrets?: string[];
   run_as_user_source?: string;
   effective_run_as_user?: number /* int64 */;
+  volume_group?: number /* int64 */;
+  volume_group_changed?: boolean;
 }
 export const RunAsUserSourcePlatformDefault = "platform_default";
 
@@ -760,6 +763,9 @@ export interface VolumeMountStatus {
   mounted: boolean;
   path?: string;
   message?: string;
+  run_as_user?: number /* int64 */;
+  volume_group?: number /* int64 */;
+  writable?: string;
   last_observed_at?: string /* RFC3339 */;
 }
 export interface VolumeLifecycleStatus {

@@ -101,6 +101,18 @@ func handleDeploy(ctx context.Context, in DeployInput) error {
 	return deploypkg.ReportDeployResult(resp.AppLabel, resp.DeploymentID.String(), resp.Domain, publicURL, merged.HealthPath, merged.StrictSmoke, nil)
 }
 
+// volumeGroupNotice tells the user that this deploy changes files on a volume
+// that already has data, and how to stop it. It is empty for every other deploy.
+func volumeGroupNotice(accepted *api.DeploymentIntentAccepted) string {
+	if !accepted.VolumeGroupChanged {
+		return ""
+	}
+	if accepted.VolumeGroup == nil {
+		return "The volume no longer has a group. Its files keep the group they have now."
+	}
+	return fmt.Sprintf("The app can now write to its volume: its files get group %d. To leave them as they are, set volume_group = \"off\" under [app] in satusky.toml.", *accepted.VolumeGroup)
+}
+
 func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, image string, wait bool, waitMode, healthPath string, strictSmoke bool) error {
 	if !wait && utils.TryPrintJSON(map[string]interface{}{"mode": "atomic", "intent": accepted}) {
 		return nil
@@ -113,6 +125,9 @@ func reportAtomicIntent(accepted *api.DeploymentIntentAccepted, image string, wa
 		utils.PrintStatusLine("State", accepted.State)
 		if accepted.RunAsUserSource == api.RunAsUserSourcePlatformDefault && accepted.EffectiveRunAsUser != nil {
 			utils.PrintStatusLine("Runs as", fmt.Sprintf("uid %d (the image has no numeric non-root USER)", *accepted.EffectiveRunAsUser))
+		}
+		if notice := volumeGroupNotice(accepted); notice != "" {
+			utils.PrintInfo("%s", notice)
 		}
 		if len(accepted.MissingRequiredSecrets) > 0 {
 			utils.PrintWarning("Required secret keys are not supplied by satusky.toml: %s", strings.Join(accepted.MissingRequiredSecrets, ", "))
@@ -390,6 +405,9 @@ func mergeConfig(in DeployInput, cfg *config.ProjectConfig) mergedInput {
 		if !isSet(flagVolumeMount) {
 			applyIf(&m.VolumeMount, cfg.Volume.Mount)
 		}
+		if !isSet(flagVolumeGroup) {
+			applyIf(&m.VolumeGroup, string(cfg.App.VolumeGroup))
+		}
 		if !isSet(flagMachineTag) {
 			applyIf(&m.MachineTag, cfg.Deploy.MachineTag)
 		}
@@ -521,6 +539,9 @@ func shouldShowDeployHelp(m mergedInput, cfg *config.ProjectConfig) bool {
 }
 
 func validateInputs(m mergedInput) error {
+	if err := config.ValidateVolumeGroup(m.VolumeGroup); err != nil {
+		return err
+	}
 	if _, err := api.ValidateDeploymentWaitMode(m.WaitMode); err != nil {
 		return err
 	}
@@ -683,6 +704,7 @@ func prepareDeploymentOptions(m mergedInput, cfg *config.ProjectConfig) (deployp
 		FastBuild:      m.Fast,
 		TargetArch:     m.TargetArch,
 		RunAsUser:      m.RunAsUser,
+		VolumeGroup:    m.VolumeGroup,
 	}
 
 	opts.Name = m.AppName

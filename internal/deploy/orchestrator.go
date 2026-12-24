@@ -306,6 +306,7 @@ func buildAtomicDeploymentIntent(opts DeploymentOptions, image, projectName, use
 		Volumes:     volumes,
 		Service:     &api.DeploymentIntentService{Name: projectName, Port: port},
 		PublicRoute: &api.DeploymentIntentPublicRoute{Kind: "default_dns"},
+		VolumeGroup: opts.VolumeGroup,
 	}, nil
 }
 

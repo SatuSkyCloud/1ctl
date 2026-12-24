@@ -57,9 +57,11 @@ type DeploymentOptions struct {
 	// the image's USER is a name: a numeric USER needs nothing, and setting a uid
 	// the image does not own makes the container run as a different user than the
 	// one its files are owned by.
-	RunAsUser *int64         `json:"run_as_user,omitempty"`
-	HPAConfig *api.HPAConfig `json:"hpa_config,omitempty"`
-	VPAConfig *api.VPAConfig `json:"vpa_config,omitempty"`
+	RunAsUser *int64 `json:"run_as_user,omitempty"`
+	// VolumeGroup is "auto", "off" or a group id; empty means "auto".
+	VolumeGroup string         `json:"volume_group,omitempty"`
+	HPAConfig   *api.HPAConfig `json:"hpa_config,omitempty"`
+	VPAConfig   *api.VPAConfig `json:"vpa_config,omitempty"`
 	// Zone targeting. Region is intentionally not on the struct: the
 	// legacy "zone-in-region" backward-compat shim was retired with
 	// issue #24's backend-coordinated change.

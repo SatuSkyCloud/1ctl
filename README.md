@@ -295,6 +295,15 @@ API keys are stored in `~/.satusky/chat.json` (mode 0600), never logged, and nev
 
 SatuSky never runs a container as root. If the image has no `USER`, or has `USER root` or a named user such as `USER node`, SatuSky runs it as uid 1000. An image with a numeric `USER` runs as that uid. To pick the uid yourself, set `run_as_user` under `[app]` in `satusky.toml`.
 
+The app can write to its own volumes: SatuSky gives the volume's files the group the app runs as. An app deployed before this existed gets it at its next deploy, and `1ctl deploy` says so. Some programs refuse to start when their files are writable by a group, for example Postgres (data directory) and OpenSSH (keys). For those, leave the volume alone, or name the group yourself:
+
+```toml
+[app]
+volume_group = "off"   # or a group id, for example 1000
+```
+
+`1ctl volumes inspect` shows the group and whether the volume is writable.
+
 In a multi-stage build, `COPY --from=build` copies files owned by root, so an app running as uid 1000 cannot write to them (for example Next.js writing `/app/.next`). Copy them with the owner the app runs as:
 
 ```dockerfile

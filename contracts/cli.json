@@ -598,6 +598,16 @@
           "envVars": []
         },
         {
+          "name": "volume-group",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Group that owns the app's volumes: 'auto' (the group the app runs as), 'off' or a group id",
+          "envVars": []
+        },
+        {
           "name": "volume-storage-class",
           "aliases": [],
           "type": "string",
