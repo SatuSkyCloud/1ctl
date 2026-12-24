@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"strings"
 	"testing"
 
 	"1ctl/internal/api"
@@ -279,5 +280,35 @@ func TestMergeConfigLeavesRunAsUserUnset(t *testing.T) {
 	}
 	if opts.RunAsUser != nil {
 		t.Fatalf("run_as_user = %d, want nil", *opts.RunAsUser)
+	}
+}
+
+func TestVolumeGroupReachesTheIntentAndTheFlagWins(t *testing.T) {
+	cfg := &config.ProjectConfig{App: config.AppConfig{VolumeGroup: "off"}}
+	for _, tc := range []struct {
+		name, flag, want string
+	}{{"from satusky.toml", "", "off"}, {"flag wins", "2000", "2000"}} {
+		in := DeployInput{Image: "registry.example/api:v1", Strategy: "rolling", VolumeGroup: tc.flag, SetFlags: map[string]bool{flagVolumeGroup: tc.flag != ""}}
+		opts, err := prepareDeploymentOptions(mergeConfig(in, cfg), cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if opts.VolumeGroup != tc.want {
+			t.Errorf("%s: volume group = %q, want %q", tc.name, opts.VolumeGroup, tc.want)
+		}
+	}
+}
+
+func TestVolumeGroupNoticeOnlyWhenAnExistingVolumeChanges(t *testing.T) {
+	group := int64(1000)
+	if got := volumeGroupNotice(&api.DeploymentIntentAccepted{VolumeGroup: &group}); got != "" {
+		t.Errorf("a deploy that changes nothing printed %q", got)
+	}
+	got := volumeGroupNotice(&api.DeploymentIntentAccepted{VolumeGroup: &group, VolumeGroupChanged: true})
+	if !strings.Contains(got, "group 1000") || !strings.Contains(got, `volume_group = "off"`) {
+		t.Errorf("notice = %q", got)
+	}
+	if volumeGroupNotice(&api.DeploymentIntentAccepted{VolumeGroupChanged: true}) == "" {
+		t.Error("removing the group must be reported")
 	}
 }

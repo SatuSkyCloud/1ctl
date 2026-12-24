@@ -159,6 +159,15 @@ func printVolumeLifecycle(status *api.VolumeLifecycleStatus) {
 		utils.PrintStatusLine("PVC message", status.PVC.Message)
 	}
 	utils.PrintStatusLine("Mount", mountStatusText(status.Mount))
+	if status.Mount.RunAsUser != nil {
+		utils.PrintStatusLine("Runs as", fmt.Sprintf("uid %d", *status.Mount.RunAsUser))
+	}
+	if status.Mount.VolumeGroup != nil {
+		utils.PrintStatusLine("Volume group", fmt.Sprintf("%d", *status.Mount.VolumeGroup))
+	}
+	if status.Mount.Writable != "" {
+		utils.PrintStatusLine("Writable", status.Mount.Writable)
+	}
 	if status.Mount.Message != "" {
 		utils.PrintStatusLine("Mount message", status.Mount.Message)
 	}

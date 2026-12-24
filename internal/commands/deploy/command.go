@@ -30,6 +30,7 @@ const (
 	flagEnv                = "env"
 	flagVolumeSize         = "volume-size"
 	flagVolumeMount        = "volume-mount"
+	flagVolumeGroup        = "volume-group"
 	flagVolumeStorageClass = "volume-storage-class"
 	flagZone               = "zone"
 	flagMulticluster       = "multi-cluster"
@@ -102,7 +103,9 @@ type DeployInput struct {
 	Replicas           int
 	// RunAsUser mirrors [app].run_as_user: the uid the container runs as, for
 	// images whose USER is a name the runtime cannot verify against runAsNonRoot.
-	RunAsUser         *int64
+	RunAsUser *int64
+	// VolumeGroup mirrors [app].volume_group.
+	VolumeGroup       string
 	PDB               bool
 	PDBType           string
 	PDBMinAvailable   int
@@ -295,7 +298,7 @@ func captureDeploySetFlags(cmd *cli.Command, in *DeployInput) {
 	for _, name := range []string{
 		flagCPU, flagCPURequest, flagCPULimit, flagMemory, flagDomain,
 		flagHealthPath, flagDockerfile, flagImage, flagFast, flagPort,
-		flagVolumeSize, flagVolumeMount, flagZone, flagMachineTag,
+		flagVolumeSize, flagVolumeMount, flagVolumeGroup, flagZone, flagMachineTag,
 		flagMulticluster, flagMulticlusterMode, flagBackupEnabled,
 		flagBackupSchedule, flagBackupRetention, flagBackupPriority,
 		flagReplicas, flagStrategy, flagRollingMaxSurge, flagRollingMaxUnavail,
@@ -330,6 +333,7 @@ func deployFlags(in *DeployInput) []cli.Flag {
 		// ── Storage ──
 		optionalString(flagVolumeSize, "Storage size (e.g. '10Gi')", &in.VolumeSize),
 		optionalString(flagVolumeMount, "Storage mount path", &in.VolumeMount),
+		optionalString(flagVolumeGroup, "Group that owns the app's volumes: 'auto' (the group the app runs as), 'off' or a group id", &in.VolumeGroup),
 		optionalStringVal(flagVolumeStorageClass, "Storage class for volumes", "ceph-block", &in.VolumeStorageClass),
 		// ── Placement ──
 		optionalString(flagZone, "Target deployment zone (e.g. 'my-kul-1b')", &in.Zone),

@@ -19,6 +19,8 @@ type DeploymentIntent struct {
 	Volumes     []DeploymentIntentVolume     `json:"volumes,omitempty"`
 	Service     *DeploymentIntentService     `json:"service,omitempty"`
 	PublicRoute *DeploymentIntentPublicRoute `json:"public_route,omitempty"`
+	// VolumeGroup is "auto", "off" or a group id; empty means "auto".
+	VolumeGroup string `json:"volume_group,omitempty"`
 }
 
 type DeploymentScaleRequest struct {
@@ -126,6 +128,12 @@ type DeploymentIntentAccepted struct {
 	RunAsUserSource string `json:"run_as_user_source,omitempty"`
 	// EffectiveRunAsUser is the uid the platform sets, when it sets one.
 	EffectiveRunAsUser *int64 `json:"effective_run_as_user,omitempty"`
+	// VolumeGroup is the group that owns the app's volumes. Older backends omit
+	// it, and so does an app without a volume.
+	VolumeGroup *int64 `json:"volume_group,omitempty"`
+	// VolumeGroupChanged is true when this deploy changes the group of the files
+	// on a volume the app already had.
+	VolumeGroupChanged bool `json:"volume_group_changed,omitempty"`
 }
 
 // RunAsUserSourcePlatformDefault means the image has no numeric non-root USER,

@@ -11,8 +11,10 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,6 +40,18 @@ type BuildStatusResponse struct {
 	ImageArch    string `json:"image_arch"`    // "amd64", "arm64", or "" if detection failed
 	Logs         string `json:"logs"`          // accumulated build stdout
 	ErrorMessage string `json:"error_message"` // populated when Status == "failed"
+}
+
+// BuildSummary is one row of GET /v1/cli/builds. It has no log or error text;
+// GetBuildStatus returns those for one build.
+type BuildSummary struct {
+	BuildID   string    `json:"build_id"`
+	Project   string    `json:"project"`
+	Status    string    `json:"status"`
+	ImageRef  string    `json:"image_ref,omitempty"`
+	ImageArch string    `json:"image_arch,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 const (
@@ -165,6 +179,23 @@ func GetBuildStatus(buildID string) (*BuildStatusResponse, error) {
 		return nil, err
 	}
 	return &resp.Data, nil
+}
+
+// ListBuilds returns the newest builds the caller started in the active
+// organization, newest first. An empty project lists every app.
+func ListBuilds(project string, limit int) ([]BuildSummary, error) {
+	query := url.Values{"limit": {strconv.Itoa(limit)}}
+	if project != "" {
+		query.Set("project", project)
+	}
+	var resp struct {
+		Error bool           `json:"error"`
+		Data  []BuildSummary `json:"data"`
+	}
+	if err := makeRequest("GET", "/builds?"+query.Encode(), nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
 }
 
 // BuildResult holds the outcome of a completed cloud build.
