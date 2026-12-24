@@ -312,3 +312,13 @@ func TestVolumeGroupNoticeOnlyWhenAnExistingVolumeChanges(t *testing.T) {
 		t.Error("removing the group must be reported")
 	}
 }
+
+func TestRemovedSettingsNotice(t *testing.T) {
+	if got := removedSettingsNotice(&api.DeploymentIntentAccepted{}); got != "" {
+		t.Fatalf("no notice expected, got %q", got)
+	}
+	got := removedSettingsNotice(&api.DeploymentIntentAccepted{RemovedEnvironmentKeys: []string{"API_URL", "LOG_LEVEL"}})
+	if !strings.Contains(got, "API_URL, LOG_LEVEL") || !strings.Contains(got, "[env]") {
+		t.Fatalf("notice must name the settings and how to keep them, got %q", got)
+	}
+}

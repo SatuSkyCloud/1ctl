@@ -1,5 +1,18 @@
 # Release Notes
 
+## Version 0.22.0 (25-12-2026)
+
+Deploys no longer lose settings silently.
+
+* An app keeps its secrets when you deploy again, also when `satusky.toml` does not list them
+  under `[secrets]`. To remove a secret, use `1ctl secret unset`. This is a change in the
+  platform, so older versions of `1ctl` get it too.
+* `1ctl deploy` now warns when a deploy removes environment variables from the app, and names
+  them. Environment variables from `--env` and `[env]` still replace the old ones as a whole
+  ([#172](https://github.com/SatuSkyCloud/1ctl/pull/172)).
+* If a key is already stored as a secret, setting the same key as a plain environment variable
+  is refused with an error that names the key.
+
 ## Version 0.21.0 (24-12-2026)
 
 Volumes your app can write to, and a list of your newest builds.

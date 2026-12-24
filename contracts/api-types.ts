@@ -317,6 +317,7 @@ export interface DeploymentIntentAccepted {
   state: string;
   status_url: string;
   missing_required_secrets?: string[];
+  removed_environment_keys?: string[];
   run_as_user_source?: string;
   effective_run_as_user?: number /* int64 */;
   volume_group?: number /* int64 */;

@@ -123,6 +123,9 @@ type DeploymentIntentAccepted struct {
 	State                  string   `json:"state"`
 	StatusURL              string   `json:"status_url"`
 	MissingRequiredSecrets []string `json:"missing_required_secrets,omitempty"`
+	// RemovedEnvironmentKeys names the plain settings the app had and this
+	// deploy no longer sets. Older backends omit it.
+	RemovedEnvironmentKeys []string `json:"removed_environment_keys,omitempty"`
 	// RunAsUserSource is where the container's uid comes from: declared,
 	// image, platform_default or unknown. Older backends omit it.
 	RunAsUserSource string `json:"run_as_user_source,omitempty"`
