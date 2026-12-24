@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 0.20.0 (24-12-2026)
+
+Look up and follow a cloud build from any terminal.
+
+* New: `1ctl builds status <build-id>` shows the state of one cloud build and, if it
+  failed, a short reason. `1ctl builds logs <build-id>` prints its log; `--follow` keeps
+  printing until the build ends and exits 1 if the build failed. Both support `-o json`
+  ([#155](https://github.com/SatuSkyCloud/1ctl/issues/155),
+  [#169](https://github.com/SatuSkyCloud/1ctl/pull/169)).
+* When a command cannot find an app because its first build is still running, the error
+  now points to `1ctl builds status`.
+
 ## Version 0.19.0 (23-12-2026)
 
 Deploy results you can trust in CI, JSON logs, a clearer `doctor`, and a new command

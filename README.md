@@ -502,6 +502,21 @@ updates, ACL users, credential rotation, metrics, logs, and current limitations.
 1ctl postgres delete <storage-id> --yes
 ```
 
+### Builds
+
+`1ctl deploy` prints a build ID as soon as the image build is queued. Use it from another
+terminal, also before the app exists. A build is visible only to the user and organization
+that started it.
+
+```bash
+# State, image and error of a build
+1ctl builds status <build-id>
+
+# Build log so far, or follow it until the build ends (exits non-zero if it fails)
+1ctl builds logs <build-id>
+1ctl builds logs <build-id> --follow
+```
+
 ### Logs
 
 ```bash
