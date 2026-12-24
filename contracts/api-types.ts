@@ -82,6 +82,15 @@ export interface BuildStatusResponse {
   logs: string;
   error_message: string;
 }
+export interface BuildSummary {
+  build_id: string;
+  project: string;
+  status: string;
+  image_ref?: string;
+  image_arch?: string;
+  created_at: string /* RFC3339 */;
+  updated_at: string /* RFC3339 */;
+}
 export const BuildBackendDefault = "";
 export const BuildBackendDepot = "depot";
 export interface BuildResult {

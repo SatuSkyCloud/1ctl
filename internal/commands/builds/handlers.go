@@ -49,6 +49,25 @@ func getBuild(buildID string) (*api.BuildStatusResponse, error) {
 	return status, nil
 }
 
+func handleBuildList(app string, limit int) error {
+	if limit < 1 || limit > maxListLimit {
+		return utils.NewError(fmt.Sprintf("--limit must be from 1 to %d", maxListLimit), nil)
+	}
+	builds, err := api.ListBuilds(strings.TrimSpace(app), limit)
+	if err != nil {
+		return fmt.Errorf("failed to list builds: %w", err)
+	}
+	if utils.PrintListOrJSON(builds, "No builds found") {
+		return nil
+	}
+	rows := make([][]string, 0, len(builds))
+	for _, build := range builds {
+		rows = append(rows, []string{build.BuildID, build.Project, build.Status, build.CreatedAt.Local().Format("2006-01-02 15:04:05")})
+	}
+	utils.PrintTable([]string{"BUILD ID", "APP", "STATUS", "QUEUED AT"}, rows)
+	return nil
+}
+
 func handleBuildStatus(buildID string) error {
 	status, err := getBuild(buildID)
 	if err != nil {

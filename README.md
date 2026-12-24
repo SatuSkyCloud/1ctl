@@ -518,6 +518,10 @@ terminal, also before the app exists. A build is visible only to the user and or
 that started it.
 
 ```bash
+# Your newest builds, or only those of one app
+1ctl builds list
+1ctl builds list --app <name> --limit 5
+
 # State, image and error of a build
 1ctl builds status <build-id>
 

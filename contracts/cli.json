@@ -1634,7 +1634,7 @@
       "aliases": [
         "build"
       ],
-      "usage": "Inspect a queued, running or finished cloud build by ID",
+      "usage": "List cloud builds, or inspect one by ID",
       "description": "The build ID is printed by '1ctl deploy' as soon as the build is queued.\nA build is visible only to the user and organization that started it.",
       "category": "Core workflow",
       "hidden": false,
@@ -1644,6 +1644,56 @@
       "minArgs": 0,
       "maxArgs": 0,
       "flags": [
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "builds",
+        "list"
+      ],
+      "name": "list",
+      "aliases": [],
+      "usage": "List your newest builds in the active organization",
+      "hidden": false,
+      "argsUsage": "",
+      "aritySource": "argsUsage",
+      "arguments": [],
+      "minArgs": 0,
+      "maxArgs": 0,
+      "flags": [
+        {
+          "name": "app",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Only builds of this app",
+          "envVars": []
+        },
+        {
+          "name": "limit",
+          "aliases": [],
+          "type": "integer",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "default": "20",
+          "usage": "Number of builds to show (1-100)",
+          "envVars": []
+        },
         {
           "name": "help",
           "aliases": [

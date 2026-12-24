@@ -20,10 +20,16 @@ const testBuildID = "0b9a3f0e-4a55-4a0f-9f0c-6f6a3f5b7c11"
 // repeating the last one, and returns the number of requests made.
 func serve(t *testing.T, format string, code int, bodies ...string) *int {
 	t.Helper()
+	return servePath(t, format, code, "/v1/cli/builds/"+testBuildID+"/status", bodies...)
+}
+
+// servePath is serve for any request URI, including its query.
+func servePath(t *testing.T, format string, code int, want string, bodies ...string) *int {
+	t.Helper()
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if want := "/v1/cli/builds/" + testBuildID + "/status"; r.Method != http.MethodGet || r.URL.Path != want {
-			t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.Path, want)
+		if r.Method != http.MethodGet || r.URL.RequestURI() != want {
+			t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.RequestURI(), want)
 		}
 		body := bodies[min(calls, len(bodies)-1)]
 		calls++
@@ -159,5 +165,43 @@ func TestFailureReasonLeavesOutTheBuilderOutput(t *testing.T) {
 		if got := failureReason(message); got != want {
 			t.Errorf("failureReason(%q) = %q, want %q", message, got, want)
 		}
+	}
+}
+
+func TestBuildListShowsAppAndState(t *testing.T) {
+	const body = `{"error":false,"count":1,"data":[{"build_id":"` + testBuildID + `","project":"api","status":"building","created_at":"2026-12-24T01:00:00Z","updated_at":"2026-12-24T01:00:05Z"}]}`
+	servePath(t, "table", http.StatusOK, "/v1/cli/builds?limit=5&project=api", body)
+	output, err := capture(t, func() error { return handleBuildList("api", 5) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{testBuildID, "api", "building"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output lacks %q:\n%s", want, output)
+		}
+	}
+}
+
+func TestBuildListJSONIsAnArrayWhenEmpty(t *testing.T) {
+	servePath(t, "json", http.StatusOK, "/v1/cli/builds?limit=20", `{"error":false,"count":0,"data":[]}`)
+	output, err := capture(t, func() error { return handleBuildList("", 20) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var builds []map[string]any
+	if err := json.Unmarshal([]byte(output), &builds); err != nil || builds == nil {
+		t.Fatalf("output = %q, want an empty array (%v)", output, err)
+	}
+}
+
+func TestBuildListRefusesALimitOutOfRangeWithoutARequest(t *testing.T) {
+	calls := servePath(t, "table", http.StatusOK, "", `{}`)
+	for _, limit := range []int{0, 101} {
+		if handleBuildList("", limit) == nil {
+			t.Errorf("limit %d must be refused", limit)
+		}
+	}
+	if *calls != 0 {
+		t.Errorf("%d requests, want none", *calls)
 	}
 }
