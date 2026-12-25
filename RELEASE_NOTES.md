@@ -9,7 +9,7 @@ For platform operators: an app can run on more than one machine.
 * `1ctl admin deployment remove-machine <app> --machine <machine>` stops using one of them. The
   copies move to the other machines first, and the only machine of an app cannot be removed.
 
-## Version 0.22.1 (26-12-2026)
+## Version 0.22.1 (25-12-2026)
 
 * `1ctl deploy --wait` no longer reports a timeout for a new app that is already online. It
   asked for the new address before the DNS record existed, and the computer then remembered
