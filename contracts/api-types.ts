@@ -355,6 +355,8 @@ export interface DeploymentLog {
   pod_name: string;
   container: string;
   level: string;
+  release_tag?: string;
+  replica_tag?: string;
 }
 export interface DeploymentLogsMeta {
   source: string;
