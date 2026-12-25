@@ -123,14 +123,29 @@ type PlacementMoveResult struct {
 // targetMachineID instead of sourceMachineID. The API checks the target,
 // reserves it and returns at once; the rolling update runs in the background.
 func MoveDeploymentPlacement(deploymentID, sourceMachineID, targetMachineID string) (*PlacementMoveResult, error) {
+	return changeDeploymentPlacement(deploymentID, "move", sourceMachineID, targetMachineID)
+}
+
+// AddDeploymentMachine lets a deployment also run on machineID.
+func AddDeploymentMachine(deploymentID, machineID string) (*PlacementMoveResult, error) {
+	return changeDeploymentPlacement(deploymentID, "add", "", machineID)
+}
+
+// RemoveDeploymentMachine stops a deployment from using machineID. The API
+// refuses to remove the deployment's only machine.
+func RemoveDeploymentMachine(deploymentID, machineID string) (*PlacementMoveResult, error) {
+	return changeDeploymentPlacement(deploymentID, "remove", machineID, "")
+}
+
+func changeDeploymentPlacement(deploymentID, change, sourceMachineID, targetMachineID string) (*PlacementMoveResult, error) {
 	var response struct {
 		Error bool                `json:"error"`
 		Data  PlacementMoveResult `json:"data"`
 	}
-	path := fmt.Sprintf("/admin/deployments/%s/placement/move", url.PathEscape(deploymentID))
+	path := fmt.Sprintf("/admin/deployments/%s/placement/%s", url.PathEscape(deploymentID), change)
 	body := struct {
-		SourceMachineID string `json:"source_machine_id"`
-		TargetMachineID string `json:"target_machine_id"`
+		SourceMachineID string `json:"source_machine_id,omitempty"`
+		TargetMachineID string `json:"target_machine_id,omitempty"`
 	}{SourceMachineID: sourceMachineID, TargetMachineID: targetMachineID}
 	if err := makeMainAPIRequestWithHeaders(http.MethodPost, path, body, &response, nil); err != nil {
 		return nil, err

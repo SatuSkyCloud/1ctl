@@ -66,9 +66,11 @@ func handleMachineStateRetire(_ context.Context, in machineStateRetireInput) err
 	return nil
 }
 
-// Injectable seams so tests can prove what the move command sends.
+// Injectable seams so tests can prove what the placement commands send.
 var (
 	moveDeploymentPlacement = api.MoveDeploymentPlacement
+	addDeploymentMachine    = api.AddDeploymentMachine
+	removeDeploymentMachine = api.RemoveDeploymentMachine
 	resolveMoveDeploymentID = deploy.ResolveDeploymentID
 	resolveMachineID        = func(name string) (string, error) {
 		machine, err := api.GetMachineByName(name)
@@ -114,6 +116,47 @@ func handleDeploymentMove(_ context.Context, in deploymentMoveInput) error {
 	utils.PrintStatusLine("Deployment", deploymentID)
 	utils.PrintStatusLine("From", fmt.Sprintf("%s (%s)", in.From, fromID))
 	utils.PrintStatusLine("To", fmt.Sprintf("%s (%s)", in.To, toID))
+	utils.PrintStatusLine("Generation", fmt.Sprintf("%d", result.DesiredGeneration))
+	utils.PrintStatusLine("Next", "watch it with: 1ctl app status "+label)
+	return nil
+}
+
+func handleDeploymentAddMachine(_ context.Context, in deploymentMachineInput) error {
+	return changeDeploymentMachine(in, "add", "Let %s also run on %s? Its pods will restart one by one", addDeploymentMachine)
+}
+
+func handleDeploymentRemoveMachine(_ context.Context, in deploymentMachineInput) error {
+	return changeDeploymentMachine(in, "remove", "Stop %s from using %s? Its pods will roll to the other machines", removeDeploymentMachine)
+}
+
+func changeDeploymentMachine(
+	in deploymentMachineInput, action, question string, change func(deploymentID, machineID string) (*api.PlacementMoveResult, error),
+) error {
+	deploymentID, err := resolveMoveDeploymentID(in.DeploymentID, in.App, "")
+	if err != nil {
+		return utils.NewError(err.Error(), nil)
+	}
+	machineID, err := resolveMachineID(in.Machine)
+	if err != nil {
+		return utils.NewError(fmt.Sprintf("resolve machine %q: %s", in.Machine, err.Error()), nil)
+	}
+	label := in.App
+	if label == "" {
+		label = deploymentID
+	}
+	if !confirmMove(fmt.Sprintf(question, label, in.Machine), in.Yes) {
+		return utils.NewError(action+" cancelled", nil)
+	}
+	result, err := change(deploymentID, machineID)
+	if err != nil {
+		return utils.NewError(fmt.Sprintf("failed to %s machine: %s", action, err.Error()), nil)
+	}
+	if utils.TryPrintJSON(result) {
+		return nil
+	}
+	utils.PrintSuccess("Change accepted; the rolling update runs in the background")
+	utils.PrintStatusLine("Deployment", deploymentID)
+	utils.PrintStatusLine("Machine", fmt.Sprintf("%s (%s)", in.Machine, machineID))
 	utils.PrintStatusLine("Generation", fmt.Sprintf("%d", result.DesiredGeneration))
 	utils.PrintStatusLine("Next", "watch it with: 1ctl app status "+label)
 	return nil

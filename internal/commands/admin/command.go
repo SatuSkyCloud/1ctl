@@ -44,6 +44,8 @@ func deploymentCommand() *cli.Command {
 			deploymentAdoptCommand(),
 			deploymentRoutingAdoptCommand(),
 			deploymentMoveCommand(),
+			deploymentAddMachineCommand(),
+			deploymentRemoveMachineCommand(),
 		},
 	}
 }
@@ -172,6 +174,68 @@ func deploymentMoveCommand() *cli.Command {
 				return fmt.Errorf("--from and --to must name two different machines")
 			}
 			return handleDeploymentMove(ctx, in)
+		},
+	}
+}
+
+type deploymentMachineInput struct {
+	App          string
+	DeploymentID string
+	Machine      string
+	Yes          bool
+}
+
+func deploymentAddMachineCommand() *cli.Command {
+	return deploymentMachineCommand(
+		"add-machine", "Let a running app also use another machine",
+		"The app keeps the machines it has, and later deploys keep them all. The new machine\n"+
+			"gets the same checks as automatic placement. A copy runs there only when the app\n"+
+			"has more than one copy; until then the machine costs nothing.\n"+
+			"Only stateless renter apps with no rollout in progress can change.\n\n"+
+			"Example:\n   1ctl admin deployment add-machine my-app --machine machine-b",
+		"Machine name to add", handleDeploymentAddMachine,
+	)
+}
+
+func deploymentRemoveMachineCommand() *cli.Command {
+	return deploymentMachineCommand(
+		"remove-machine", "Stop a running app from using one of its machines",
+		"The copies move to the app's other machines first. The only machine of an app\n"+
+			"cannot be removed; use move instead.\n\n"+
+			"Example:\n   1ctl admin deployment remove-machine my-app --machine machine-b",
+		"Machine name to remove", handleDeploymentRemoveMachine,
+	)
+}
+
+func deploymentMachineCommand(
+	name, usage, description, machineUsage string, handle func(context.Context, deploymentMachineInput) error,
+) *cli.Command {
+	var in deploymentMachineInput
+	return &cli.Command{
+		Name:        name,
+		Usage:       usage,
+		Description: description,
+		ArgsUsage:   "<app>",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "deployment-id", Usage: "Deployment ID (instead of the app name)", Destination: &in.DeploymentID},
+			&cli.StringFlag{Name: "machine", Usage: machineUsage, Required: true, Destination: &in.Machine},
+			&cli.BoolFlag{Name: "yes", Usage: "Skip the confirmation prompt", Destination: &in.Yes},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if cmd.Args().Len() > 1 || (cmd.Args().Len() == 0 && in.DeploymentID == "") {
+				return invalidPositionalArgs(cmd)
+			}
+			in.App = strings.TrimSpace(cmd.Args().First())
+			in.DeploymentID = strings.TrimSpace(in.DeploymentID)
+			if in.DeploymentID != "" {
+				if err := validateUUID(in.DeploymentID); err != nil {
+					return fmt.Errorf("invalid deployment ID: %w", err)
+				}
+			}
+			if in.Machine = strings.TrimSpace(in.Machine); in.Machine == "" {
+				return fmt.Errorf("--machine must name a machine")
+			}
+			return handle(ctx, in)
 		},
 	}
 }

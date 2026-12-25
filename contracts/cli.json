@@ -337,6 +337,142 @@
     },
     {
       "path": [
+        "admin",
+        "deployment",
+        "add-machine"
+      ],
+      "name": "add-machine",
+      "aliases": [],
+      "usage": "Let a running app also use another machine",
+      "description": "The app keeps the machines it has, and later deploys keep them all. The new machine\ngets the same checks as automatic placement. A copy runs there only when the app\nhas more than one copy; until then the machine costs nothing.\nOnly stateless renter apps with no rollout in progress can change.\n\nExample:\n   1ctl admin deployment add-machine my-app --machine machine-b",
+      "hidden": false,
+      "argsUsage": "\u003capp\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "app",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [
+        {
+          "name": "deployment-id",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Deployment ID (instead of the app name)",
+          "envVars": []
+        },
+        {
+          "name": "machine",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": true,
+          "multiple": false,
+          "usage": "Machine name to add",
+          "envVars": []
+        },
+        {
+          "name": "yes",
+          "aliases": [],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "default": "false",
+          "usage": "Skip the confirmation prompt",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
+        "admin",
+        "deployment",
+        "remove-machine"
+      ],
+      "name": "remove-machine",
+      "aliases": [],
+      "usage": "Stop a running app from using one of its machines",
+      "description": "The copies move to the app's other machines first. The only machine of an app\ncannot be removed; use move instead.\n\nExample:\n   1ctl admin deployment remove-machine my-app --machine machine-b",
+      "hidden": false,
+      "argsUsage": "\u003capp\u003e",
+      "aritySource": "argsUsage",
+      "arguments": [
+        {
+          "name": "app",
+          "required": true,
+          "variadic": false
+        }
+      ],
+      "minArgs": 1,
+      "maxArgs": 1,
+      "flags": [
+        {
+          "name": "deployment-id",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": false,
+          "multiple": false,
+          "usage": "Deployment ID (instead of the app name)",
+          "envVars": []
+        },
+        {
+          "name": "machine",
+          "aliases": [],
+          "type": "string",
+          "takesValue": true,
+          "required": true,
+          "multiple": false,
+          "usage": "Machine name to remove",
+          "envVars": []
+        },
+        {
+          "name": "yes",
+          "aliases": [],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "default": "false",
+          "usage": "Skip the confirmation prompt",
+          "envVars": []
+        },
+        {
+          "name": "help",
+          "aliases": [
+            "h"
+          ],
+          "type": "boolean",
+          "takesValue": false,
+          "required": false,
+          "multiple": false,
+          "usage": "Show help",
+          "envVars": []
+        }
+      ]
+    },
+    {
+      "path": [
         "init"
       ],
       "name": "init",
