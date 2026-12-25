@@ -91,13 +91,12 @@ func CheckPublicURLSmokeAtPath(baseURL, path string, strict bool) PublicURLSmoke
 	// healthy deployment ended at "timeout waiting for verified deployment
 	// readiness". The platform had the identical bug in its DNS status check
 	// (#605) and fixed it the same way: the system resolver, with an override for
-	// callers that need a specific server.
+	// callers that need a specific server. publicDialer asks the domain's own
+	// name servers first, and falls back to the system resolver.
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 		Transport: &http.Transport{
-			DialContext: (&net.Dialer{
-				Resolver: smokeResolver(),
-			}).DialContext,
+			DialContext: newPublicDialer().DialContext,
 		},
 	}
 	req, err := http.NewRequest(http.MethodGet, targetURL, nil)

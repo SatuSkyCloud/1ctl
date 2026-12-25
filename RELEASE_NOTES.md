@@ -1,5 +1,12 @@
 # Release Notes
 
+## Version 0.22.1 (25-12-2026)
+
+* `1ctl deploy --wait` no longer reports a timeout for a new app that is already online. It
+  asked for the new address before the DNS record existed, and the computer then remembered
+  "not found" for up to 30 minutes. It now asks the domain's own name servers first, so your
+  browser is not affected either.
+
 ## Version 0.22.0 (25-12-2026)
 
 Deploys no longer lose settings silently.
