@@ -1,5 +1,14 @@
 # Release Notes
 
+## Version 0.23.0 (25-12-2026)
+
+For platform operators: an app can run on more than one machine.
+
+* `1ctl admin deployment add-machine <app> --machine <machine>` lets a running app also use
+  another machine. Later deploys keep all its machines.
+* `1ctl admin deployment remove-machine <app> --machine <machine>` stops using one of them. The
+  copies move to the other machines first, and the only machine of an app cannot be removed.
+
 ## Version 0.22.1 (25-12-2026)
 
 * `1ctl deploy --wait` no longer reports a timeout for a new app that is already online. It

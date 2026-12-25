@@ -11,6 +11,16 @@ import (
 func stubMoveSeams(t *testing.T, confirmed bool) *[]string {
 	t.Helper()
 	calls := []string{}
+	oldAdd, oldRemove := addDeploymentMachine, removeDeploymentMachine
+	t.Cleanup(func() { addDeploymentMachine, removeDeploymentMachine = oldAdd, oldRemove })
+	addDeploymentMachine = func(deploymentID, machineID string) (*api.PlacementMoveResult, error) {
+		calls = append(calls, "add "+deploymentID+" "+machineID)
+		return &api.PlacementMoveResult{DesiredGeneration: 9, Changed: true}, nil
+	}
+	removeDeploymentMachine = func(deploymentID, machineID string) (*api.PlacementMoveResult, error) {
+		calls = append(calls, "remove "+deploymentID+" "+machineID)
+		return &api.PlacementMoveResult{DesiredGeneration: 9, Changed: true}, nil
+	}
 	oldMove, oldResolveDep, oldResolveMachine, oldConfirm := moveDeploymentPlacement, resolveMoveDeploymentID, resolveMachineID, confirmMove
 	t.Cleanup(func() {
 		moveDeploymentPlacement, resolveMoveDeploymentID, resolveMachineID, confirmMove = oldMove, oldResolveDep, oldResolveMachine, oldConfirm
@@ -75,5 +85,40 @@ func TestDeploymentMoveReportsMachineLookupFailure(t *testing.T) {
 	}
 	if len(*calls) != 0 {
 		t.Fatalf("API was called after a failed lookup: %v", *calls)
+	}
+}
+
+func TestDeploymentAddAndRemoveMachine(t *testing.T) {
+	for command, want := range map[string]string{
+		"add-machine":    "add dep-for-my-app id-machine-b",
+		"remove-machine": "remove dep-for-my-app id-machine-b",
+	} {
+		t.Run(command, func(t *testing.T) {
+			calls := stubMoveSeams(t, true)
+			run := func(args ...string) error {
+				return Command().Run(context.Background(), append([]string{"admin", "deployment", command}, args...))
+			}
+			for _, args := range [][]string{
+				{"--machine", "machine-b"},   // no app or ID
+				{"my-app"},                   // missing --machine
+				{"my-app", "--machine", " "}, // empty machine
+				{"--deployment-id", "nope", "--machine", "machine-b"}, // bad UUID
+			} {
+				if err := run(args...); err == nil {
+					t.Fatalf("%v returned nil error", args)
+				}
+			}
+			confirmMove = func(string, bool) bool { return false }
+			if err := run("my-app", "--machine", "machine-b"); err == nil || len(*calls) != 0 {
+				t.Fatalf("invalid or unconfirmed input reached the API (err=%v calls=%v)", err, *calls)
+			}
+			confirmMove = func(string, bool) bool { return true }
+			if err := run("my-app", "--machine", "machine-b", "--yes"); err != nil {
+				t.Fatal(err)
+			}
+			if len(*calls) != 1 || (*calls)[0] != want {
+				t.Fatalf("calls = %v, want %q", *calls, want)
+			}
+		})
 	}
 }
