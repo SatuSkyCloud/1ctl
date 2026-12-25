@@ -18,6 +18,10 @@ type DeploymentLog struct {
 	PodName      string    `json:"pod_name"`
 	Container    string    `json:"container"`
 	Level        string    `json:"level"`
+	// ReleaseTag and ReplicaTag tell the lines of different releases and copies
+	// apart. They are opaque, and empty when the platform cannot establish them.
+	ReleaseTag string `json:"release_tag,omitempty"`
+	ReplicaTag string `json:"replica_tag,omitempty"`
 }
 
 // DeploymentLogsMeta carries explicit source/degradation information for logs.

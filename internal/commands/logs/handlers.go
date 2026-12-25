@@ -60,14 +60,7 @@ func handleLogs(ctx context.Context, in logsInput) error {
 
 	utils.PrintHeader("Pod Logs")
 	for _, log := range logs {
-		timestamp := log.Timestamp.Format("2006-01-02 15:04:05")
-		// Format: [timestamp] [pod-name] message. The platform does not always
-		// supply the pod name; leave it out then instead of printing a placeholder.
-		if log.PodName == "" {
-			fmt.Printf("[%s] %s\n", timestamp, log.Message)
-			continue
-		}
-		fmt.Printf("[%s] [%s] %s\n", timestamp, log.PodName, log.Message)
+		fmt.Println(storedLogLine(log))
 	}
 	utils.PrintDivider()
 	fmt.Printf("Showing last %d lines\n", len(logs))
@@ -92,6 +85,26 @@ type storedLogRecord struct {
 	Container string    `json:"container,omitempty"`
 	Level     string    `json:"level,omitempty"`
 	Message   string    `json:"message"`
+
+	ReleaseTag string `json:"release_tag,omitempty"`
+	ReplicaTag string `json:"replica_tag,omitempty"`
+}
+
+// storedLogLine prints "[time] [source] message". The platform does not always
+// establish the source; it is left out then instead of printing a placeholder.
+func storedLogLine(log api.DeploymentLog) string {
+	line := "[" + log.Timestamp.Format("2006-01-02 15:04:05") + "] "
+	source := log.PodName
+	if log.ReplicaTag != "" {
+		source = log.ReplicaTag
+		if log.ReleaseTag != "" {
+			source = log.ReleaseTag + "/" + log.ReplicaTag
+		}
+	}
+	if source != "" {
+		line += "[" + source + "] "
+	}
+	return line + log.Message
 }
 
 func newStoredLogsReport(deploymentID string, logs []api.DeploymentLog, meta *api.DeploymentLogsMeta) storedLogsReport {
@@ -103,6 +116,7 @@ func newStoredLogsReport(deploymentID string, logs []api.DeploymentLog, meta *ap
 	for _, log := range logs {
 		report.Logs = append(report.Logs, storedLogRecord{
 			Timestamp: log.Timestamp, PodName: log.PodName, Container: log.Container, Level: log.Level, Message: log.Message,
+			ReleaseTag: log.ReleaseTag, ReplicaTag: log.ReplicaTag,
 		})
 	}
 	return report

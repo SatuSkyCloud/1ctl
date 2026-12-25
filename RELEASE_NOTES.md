@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 0.24.0 (unreleased)
+
+* `1ctl logs` shows where each stored line came from: `[time] [release/copy] message`. Both are
+  short codes. Lines with the same first code belong to the same release, and lines with the same
+  second code to the same running copy. `--output json` has them as `release_tag` and `replica_tag`.
+
 ## Version 0.23.0 (25-12-2026)
 
 For platform operators: an app can run on more than one machine.
