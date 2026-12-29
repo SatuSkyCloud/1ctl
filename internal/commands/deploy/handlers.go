@@ -701,6 +701,10 @@ func prepareDeploymentOptions(m mergedInput, cfg *config.ProjectConfig) (deployp
 	if m.Image != "" {
 		dockerfilePath = ""
 	}
+	buildArgs, buildSecrets, err := resolveBuildInputs(m, cfg)
+	if err != nil {
+		return deploypkg.DeploymentOptions{}, err
+	}
 
 	opts := deploypkg.DeploymentOptions{
 		CPU:            m.CPU,
@@ -714,6 +718,8 @@ func prepareDeploymentOptions(m mergedInput, cfg *config.ProjectConfig) (deployp
 		DockerfilePath: dockerfilePath,
 		PrebuiltImage:  m.Image,
 		FastBuild:      m.Fast,
+		BuildArgs:      buildArgs,
+		BuildSecrets:   buildSecrets,
 		TargetArch:     m.TargetArch,
 		RunAsUser:      m.RunAsUser,
 		VolumeGroup:    m.VolumeGroup,

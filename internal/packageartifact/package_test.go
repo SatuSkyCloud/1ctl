@@ -120,6 +120,18 @@ func TestCreateRejectsMutableImagesAndUnrepresentableValues(t *testing.T) {
 	}
 }
 
+func TestCreateRejectsBuildInputs(t *testing.T) {
+	for _, build := range []config.BuildConfig{
+		{Args: map[string]string{"VERSION": "1"}},
+		{Secrets: map[string]config.BuildSecretSource{"token": {Env: "TOKEN"}}},
+	} {
+		project := &config.ProjectConfig{App: config.AppConfig{Name: "demo"}, Build: build}
+		if _, _, err := Create(project, testImage); err == nil || !strings.Contains(err.Error(), "does not support build settings") {
+			t.Errorf("Create() error = %v, want build settings rejection", err)
+		}
+	}
+}
+
 func readArchive(t *testing.T, archive []byte) map[string]string {
 	t.Helper()
 	reader, err := gzip.NewReader(bytes.NewReader(archive))

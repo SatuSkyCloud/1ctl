@@ -557,7 +557,7 @@
       "name": "deploy",
       "aliases": [],
       "usage": "Build and deploy an application",
-      "description": "Build and deploy the current project to SatuSky Cloud.\n\nImages are built in the cloud — no local Docker installation required.\n\nExamples:\n   1ctl deploy --port 8080\n   1ctl deploy --name api --port 8080 --memory 512Mi\n   1ctl deploy --image ghcr.io/acme/api:v1 --port 8080\n   1ctl deploy --machine-tag production --port 8080\n\nTo manage a deployed application, use \"1ctl app\".",
+      "description": "Build and deploy the current project to SatuSky Cloud.\n\nImages are built in the cloud — no local Docker installation required.\n\nExamples:\n   1ctl deploy --port 8080\n   1ctl deploy --name api --port 8080 --memory 512Mi\n   1ctl deploy --image ghcr.io/acme/api:v1 --port 8080\n   1ctl deploy --machine-tag production --port 8080\n   1ctl deploy --build-arg APP_VERSION=1.4.0\n   1ctl deploy --build-secret id=npm_token,env=NPM_TOKEN\n\nBuild arguments and secrets can also be set in satusky.toml, under [build.args]\nand [build.secrets]. A flag overrides the same name in the file. Build arguments\ncan be read from the finished image, so pass tokens and passwords as secrets.\n\nTo manage a deployed application, use \"1ctl app\".",
       "category": "Core workflow",
       "hidden": false,
       "argsUsage": "",
@@ -596,6 +596,26 @@
           "multiple": false,
           "default": "false",
           "usage": "Use the accelerated cloud build backend (ignored when --image is set)",
+          "envVars": []
+        },
+        {
+          "name": "build-arg",
+          "aliases": [],
+          "type": "array",
+          "takesValue": true,
+          "required": false,
+          "multiple": true,
+          "usage": "Build argument for the Dockerfile (format: NAME=value, or NAME to take the value from the environment). Not for secrets. Repeatable.",
+          "envVars": []
+        },
+        {
+          "name": "build-secret",
+          "aliases": [],
+          "type": "array",
+          "takesValue": true,
+          "required": false,
+          "multiple": true,
+          "usage": "Build secret for RUN --mount=type=secret (format: id=\u003cid\u003e,env=\u003cVAR\u003e or id=\u003cid\u003e,src=\u003cfile\u003e). Repeatable.",
           "envVars": []
         },
         {

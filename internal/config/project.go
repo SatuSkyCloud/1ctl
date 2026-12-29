@@ -78,6 +78,18 @@ type BuildConfig struct {
 	Image      string `toml:"image"`
 	TargetArch string `toml:"target_arch"`
 	FastBuild  bool   `toml:"fast_build"`
+	// Args are the values of the Dockerfile's ARG instructions, by name.
+	Args map[string]string `toml:"args,omitempty"`
+	// Secrets says where to read each build secret, by id. The file never holds
+	// the values.
+	Secrets map[string]BuildSecretSource `toml:"secrets,omitempty"`
+}
+
+// BuildSecretSource is the place a build secret is read from at deploy time.
+// Exactly one field is set.
+type BuildSecretSource struct {
+	Env  string `toml:"env,omitempty"`
+	File string `toml:"file,omitempty"`
 }
 
 // ChecksConfig controls deployment health checks and smoke testing.
@@ -296,6 +308,9 @@ func (cfg *ProjectConfig) Validate() error {
 	default:
 		return fmt.Errorf("[build].target_arch must be empty, \"amd64\", or \"arm64\" (got %q)", cfg.Build.TargetArch)
 	}
+	if err := validateBuildInputs(cfg.Build); err != nil {
+		return err
+	}
 	if cfg.App.RunAsUser != nil && *cfg.App.RunAsUser <= 0 {
 		return fmt.Errorf("[app].run_as_user must be a positive uid (got %d): 0 is root, and the platform runs every container as non-root", *cfg.App.RunAsUser)
 	}
@@ -342,6 +357,29 @@ func legacyVolumeClaim(appName string) string {
 		return "claim"
 	}
 	return appName + "-claim"
+}
+
+// validateBuildInputs checks only what the file itself says. The variables and
+// files that secrets come from are read at deploy time, so that commands which
+// do not build work without them.
+func validateBuildInputs(build BuildConfig) error {
+	if build.Image != "" && (len(build.Args) > 0 || len(build.Secrets) > 0) {
+		return fmt.Errorf("[build].image cannot be used with [build.args] or [build.secrets]; a pre-built image is not built again")
+	}
+	for name := range build.Args {
+		if !validator.IsBuildArgName(name) {
+			return fmt.Errorf("[build.args] name %q is invalid: use letters, digits and underscores, not starting with a digit (at most 128 characters)", name)
+		}
+	}
+	for id, source := range build.Secrets {
+		if !validator.IsBuildSecretID(id) {
+			return fmt.Errorf("[build.secrets] id %q is invalid: use letters, digits, '_', '.' and '-', starting with a letter, digit or '_' (at most 128 characters)", id)
+		}
+		if (source.Env == "") == (source.File == "") {
+			return fmt.Errorf("[build.secrets] %q must be { env = \"VAR\" } or { file = \"path\" }", id)
+		}
+	}
+	return nil
 }
 
 func validateSecrets(secrets SecretsConfig) error {

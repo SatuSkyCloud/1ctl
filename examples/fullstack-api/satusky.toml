@@ -53,6 +53,19 @@
   # Use the accelerated Depot build backend.
   fast_build  = true
 
+  # Values for ARG instructions in the Dockerfile. They can be read from the
+  # finished image, so never put a token or password here.
+# [build.args]
+#   APP_VERSION = "1.4.0"
+
+  # Secrets for RUN --mount=type=secret,id=<id> in the Dockerfile. Name the
+  # environment variable or the file to read at deploy time; the value itself
+  # is not allowed in this file. A relative path starts at the directory you
+  # run 1ctl from.
+# [build.secrets]
+#   npm_token = { env = "NPM_TOKEN" }
+#   npmrc     = { file = "../secrets/npmrc" }
+
 
 # =============================================================================
 # [checks] — Post-deploy smoke checks

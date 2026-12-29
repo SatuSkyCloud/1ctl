@@ -93,6 +93,14 @@ export interface BuildSummary {
 }
 export const BuildBackendDefault = "";
 export const BuildBackendDepot = "depot";
+export interface BuildRequest {
+  ContextPath: string;
+  Project: string;
+  Dockerfile: string;
+  Builder: string;
+  Args: { [key: string]: string};
+  Secrets: { [key: string]: string};
+}
 export interface BuildResult {
   ImageRef: string;
   ImageArch: string;

@@ -72,6 +72,11 @@ type DeploymentOptions struct {
 	// FastBuild requests the backend's accelerated build backend. It is ignored
 	// when PrebuiltImage is set and is intentionally separate for future billing.
 	FastBuild bool
+	// BuildArgs are the Dockerfile ARG values of a source build, by name.
+	BuildArgs map[string]string
+	// BuildSecrets are the secret values of a source build, by id. Never print
+	// them or put them in an error.
+	BuildSecrets map[string]string `json:"-"`
 	// WaitFor reserves the future TCP dependency-readiness declaration shape.
 	// Deploy currently rejects it because the atomic backend cannot persist or
 	// reconcile the declaration safely. Format: [{Host: "postgres", Port: 5432}]

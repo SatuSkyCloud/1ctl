@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,16 +61,28 @@ const (
 	BuildBackendDepot   = "depot"
 )
 
+// BuildRequest describes one cloud build.
+type BuildRequest struct {
+	ContextPath string // gzipped tar made by docker.PackageContext
+	Project     string
+	Dockerfile  string // slash-separated path inside the context
+	Builder     string // BuildBackendDefault or BuildBackendDepot
+	Args        map[string]string
+	// Secrets maps a secret id to its value. Never print it or put a value in
+	// an error.
+	Secrets map[string]string
+}
+
 // SubmitBuild uploads the gzipped build context to the backend and returns the
 // build ID. The backend selects a cloud builder, builds the image, and pushes it
 // to the internal registry.
-func SubmitBuild(contextTarPath, projectName, dockerfilePath, builder string, buildArgs map[string]string) (string, error) {
+func SubmitBuild(build BuildRequest) (string, error) {
 	token := context.GetToken()
 	if token == "" {
 		return "", utils.NewError("not authenticated. Please run '1ctl auth login' to authenticate", nil)
 	}
 
-	f, err := os.Open(contextTarPath) // #nosec G304 -- caller-supplied temp file from PackageContext
+	f, err := os.Open(build.ContextPath) // #nosec G304 -- caller-supplied temp file from PackageContext
 	if err != nil {
 		return "", utils.NewError(fmt.Sprintf("failed to open context archive: %s", err.Error()), nil)
 	}
@@ -77,7 +91,7 @@ func SubmitBuild(contextTarPath, projectName, dockerfilePath, builder string, bu
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
 
-	part, err := w.CreateFormFile("context", filepath.Base(contextTarPath))
+	part, err := w.CreateFormFile("context", filepath.Base(build.ContextPath))
 	if err != nil {
 		return "", utils.NewError(fmt.Sprintf("failed to create form file: %s", err.Error()), nil)
 	}
@@ -86,22 +100,23 @@ func SubmitBuild(contextTarPath, projectName, dockerfilePath, builder string, bu
 	}
 
 	for _, pair := range []struct{ key, val string }{
-		{"project", projectName},
-		{"dockerfile", dockerfilePath},
+		{"project", build.Project},
+		{"dockerfile", build.Dockerfile},
 	} {
 		if err := w.WriteField(pair.key, pair.val); err != nil {
 			return "", utils.NewError(fmt.Sprintf("failed to write %s field: %s", pair.key, err.Error()), nil)
 		}
 	}
-	if builder != "" {
-		if err := w.WriteField("builder", builder); err != nil {
+	if build.Builder != "" {
+		if err := w.WriteField("builder", build.Builder); err != nil {
 			return "", utils.NewError(fmt.Sprintf("failed to write builder field: %s", err.Error()), nil)
 		}
 	}
-	for k, v := range buildArgs {
-		if err := w.WriteField("build_arg", k+"="+v); err != nil {
-			return "", utils.NewError(fmt.Sprintf("failed to write build_arg: %s", err.Error()), nil)
-		}
+	if err := writeSortedPairs(w, "build_arg", build.Args); err != nil {
+		return "", err
+	}
+	if err := writeSortedPairs(w, "build_secret", build.Secrets); err != nil {
+		return "", err
 	}
 	if err := w.Close(); err != nil {
 		return "", utils.NewError(fmt.Sprintf("failed to close multipart writer: %s", err.Error()), nil)
@@ -141,7 +156,7 @@ func SubmitBuild(contextTarPath, projectName, dockerfilePath, builder string, bu
 	// enumerating codes made a correct async response read as a failure while the
 	// build ran on regardless.
 	if resp.StatusCode == http.StatusRequestEntityTooLarge {
-		return "", buildContextTooLargeError(contextTarPath)
+		return "", buildContextTooLargeError(build.ContextPath)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		var apiErr APIError
@@ -167,6 +182,16 @@ func SubmitBuild(contextTarPath, projectName, dockerfilePath, builder string, bu
 		return "", utils.NewError("build was accepted but the server returned no build ID", nil)
 	}
 	return apiResp.Data.BuildID, nil
+}
+
+// writeSortedPairs writes one "name=value" form field per entry, in name order.
+func writeSortedPairs(w *multipart.Writer, field string, pairs map[string]string) error {
+	for _, name := range slices.Sorted(maps.Keys(pairs)) {
+		if err := w.WriteField(field, name+"="+pairs[name]); err != nil {
+			return utils.NewError(fmt.Sprintf("failed to write %s field: %s", field, err.Error()), nil)
+		}
+	}
+	return nil
 }
 
 // GetBuildStatus returns the current build status and any accumulated logs.

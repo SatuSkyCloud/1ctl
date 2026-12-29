@@ -95,7 +95,7 @@ func Deploy(opts DeploymentOptions, requestID string) (*api.CreateDeploymentResp
 		progress.print()
 
 		var imageArch string
-		image, imageArch, err = submitRemoteBuild(opts.DockerfilePath, projectName, opts.FastBuild)
+		image, imageArch, err = submitRemoteBuild(opts, projectName)
 		if err != nil {
 			return nil, utils.NewError("Failed to build image", err)
 		}
@@ -313,16 +313,16 @@ func buildAtomicDeploymentIntent(opts DeploymentOptions, image, projectName, use
 // submitRemoteBuild packages the local build context, uploads it to the backend,
 // and waits for the cloud build to complete. No local Docker daemon is required.
 // Returns the image reference, image architecture, and any error.
-func submitRemoteBuild(dockerfilePath, projectName string, fastBuild bool) (imageRef, imageArch string, err error) {
+func submitRemoteBuild(opts DeploymentOptions, projectName string) (imageRef, imageArch string, err error) {
 	// Validate that the Dockerfile exists and is well-formed before shipping anything.
-	if err = validator.ValidateDockerfile(dockerfilePath); err != nil {
+	if err = validator.ValidateDockerfile(opts.DockerfilePath); err != nil {
 		return "", "", utils.NewError(fmt.Sprintf("invalid Dockerfile: %s", err.Error()), nil)
 	}
 
 	// The backend reads the Dockerfile at a clean, slash-separated path inside
 	// the archive, so send that path rather than whatever form the user typed
 	// (./Dockerfile, an absolute path, or a Windows path all refer to it).
-	contextDockerfile, err := docker.DockerfileInContext(".", dockerfilePath)
+	contextDockerfile, err := docker.DockerfileInContext(".", opts.DockerfilePath)
 	if err != nil {
 		return "", "", utils.NewError(err.Error(), nil)
 	}
@@ -337,17 +337,24 @@ func submitRemoteBuild(dockerfilePath, projectName string, fastBuild bool) (imag
 	defer func() { _ = os.Remove(contextPath) }() //nolint:errcheck
 
 	builder := api.BuildBackendDefault
-	if fastBuild {
+	if opts.FastBuild {
 		builder = api.BuildBackendDepot
 	}
 
 	// Submit the context to the backend; it returns a build ID immediately.
-	if fastBuild {
+	if opts.FastBuild {
 		printDeployInfo("Submitting fast build to cloud...")
 	} else {
 		printDeployInfo("Submitting build to cloud...")
 	}
-	buildID, err := api.SubmitBuild(contextPath, projectName, contextDockerfile, builder, nil)
+	buildID, err := api.SubmitBuild(api.BuildRequest{
+		ContextPath: contextPath,
+		Project:     projectName,
+		Dockerfile:  contextDockerfile,
+		Builder:     builder,
+		Args:        opts.BuildArgs,
+		Secrets:     opts.BuildSecrets,
+	})
 	if err != nil {
 		return "", "", utils.NewError(fmt.Sprintf("failed to submit build: %s", err.Error()), nil)
 	}

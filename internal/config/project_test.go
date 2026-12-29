@@ -786,3 +786,52 @@ func TestValidateRejectsNonPositiveRunAsUser(t *testing.T) {
 		t.Fatalf("Validate() with run_as_user=101 = %v, want nil", err)
 	}
 }
+
+func TestLoadConfigReadsBuildInputs(t *testing.T) {
+	_, path := writeToml(t, `
+[build]
+dockerfile = "Dockerfile"
+[build.args]
+APP_VERSION = "1.4.0"
+EMPTY = ""
+[build.secrets]
+npm_token = { env = "BUILD_INPUT_TEST_UNSET" }
+npmrc = { file = "does-not-exist" }
+`)
+	// The sources are not read here: commands that do not build must still load.
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	if len(cfg.Build.Args) != 2 || cfg.Build.Args["APP_VERSION"] != "1.4.0" {
+		t.Errorf("Build.Args = %v", cfg.Build.Args)
+	}
+	if cfg.Build.Secrets["npm_token"].Env != "BUILD_INPUT_TEST_UNSET" || cfg.Build.Secrets["npmrc"].File != "does-not-exist" {
+		t.Errorf("Build.Secrets = %v", cfg.Build.Secrets)
+	}
+}
+
+func TestLoadConfigRejectsInvalidBuildInputs(t *testing.T) {
+	const literal = "s3cret-literal"
+	for _, tt := range []struct{ name, contents, want string }{
+		{"arg name", "[build.args]\n\"MY-ARG\" = \"1\"", `[build.args] name "MY-ARG" is invalid`},
+		{"secret id", "[build.secrets]\n\"a b\" = { env = \"X\" }", `[build.secrets] id "a b" is invalid`},
+		{"no source", "[build.secrets]\ntoken = {}", `[build.secrets] "token" must be`},
+		{"two sources", "[build.secrets]\ntoken = { env = \"X\", file = \"y\" }", `[build.secrets] "token" must be`},
+		{"literal string", "[build.secrets]\ntoken = \"" + literal + "\"", "token"},
+		{"literal value key", "[build.secrets]\ntoken = { value = \"" + literal + "\" }", "build.secrets.token.value"},
+		{"image with args", "[build]\nimage = \"example/api:v1\"\n[build.args]\nA = \"1\"", "[build].image cannot be used with"},
+		{"image with secrets", "[build]\nimage = \"example/api:v1\"\n[build.secrets]\na = { env = \"X\" }", "[build].image cannot be used with"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, path := writeToml(t, tt.contents)
+			_, err := LoadConfig(path)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("LoadConfig() error = %v, want substring %q", err, tt.want)
+			}
+			if strings.Contains(err.Error(), literal) {
+				t.Fatalf("the error contains the secret value: %v", err)
+			}
+		})
+	}
+}
