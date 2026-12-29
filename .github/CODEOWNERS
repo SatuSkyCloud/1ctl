@@ -1,0 +1,7 @@
+# Files that decide what passes review, CI or a release.
+/.github/          @ass77
+/.claude/          @ass77
+/scripts/check.sh  @ass77
+/.golangci.yml     @ass77
+/.goreleaser.yml   @ass77
+/install.sh        @ass77
