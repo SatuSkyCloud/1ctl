@@ -1,5 +1,18 @@
 # Release Notes
 
+## Version 0.25.0 (29-12-2026)
+
+`1ctl deploy` can pass build arguments and build secrets to the image build.
+
+* `--build-arg NAME=value` sets a value for an `ARG` in your Dockerfile. `--build-arg NAME` takes
+  the value from your environment. Use this for public settings: build arguments can be read from
+  the finished image.
+* `--build-secret id=<id>,env=<VAR>` or `--build-secret id=<id>,src=<file>` makes a secret
+  available to `RUN --mount=type=secret,id=<id>`. It is not stored in the image, and its value is
+  masked in the build log.
+* Both can also be listed in `satusky.toml`, under `[build.args]` and `[build.secrets]`. Secrets
+  are named there by environment variable or file, never by value.
+
 ## Version 0.24.0 (26-12-2026)
 
 * `1ctl logs` shows where each stored line came from: `[time] [release/copy] message`. Both are
