@@ -48,3 +48,8 @@ coverage.html
 coverage.txt
 dist/
 .task
+
+# Claude Code: only the shared settings and hooks are tracked.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
