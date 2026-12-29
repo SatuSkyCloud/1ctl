@@ -52,7 +52,7 @@ degraded in-memory task list.
 | Section | Fields | Notes |
 |---------|--------|-------|
 | `[app]` | `name`, `port`, `cpu_request`, `cpu_limit`, `memory`, `replicas`, `domain`, `zone`, `organization` | App identity + compute resources |
-| `[build]` | `dockerfile`, `fast_build` | How the container image is built |
+| `[build]` | `dockerfile`, `fast_build`, `args`, `secrets` | How the container image is built (`args` and `secrets` are commented out) |
 | `[checks]` | `health_path` | Post-deploy smoke check path |
 | `[deploy]` | `strategy`, `rolling_max_surge`, `rolling_max_unavailable`, `machine_tag`; reserved `wait_for` | Deployment strategy + scheduling; `wait_for` is currently rejected |
 | `[volume]` | `size`, `mount` | Persistent 1 Gi block storage at `/data/uploads` |
@@ -193,6 +193,8 @@ curl -X POST http://localhost:8080/api/tasks -d '{"title":"test"}'
 | `app.zone` | `--zone` | `zone` | auto |
 | `build.dockerfile` | `--dockerfile` | `dockerfile_path` | `Dockerfile` |
 | `build.fast_build` | `--fast-build` | `fast_build` | `false` |
+| `build.args.<NAME>` | `--build-arg NAME=value` | `build_arg` | — |
+| `build.secrets.<id>` | `--build-secret id=<id>,env=<VAR>` or `id=<id>,src=<file>` | `build_secret` | — |
 | `checks.health_path` | `--health-path` | `smoke_path` | tries `/health` then `/` |
 | `deploy.strategy` | `--strategy` | `strategy` | `"rolling"` |
 | `deploy.rolling_max_surge` | `--rolling-max-surge` | `rolling_max_surge` | `"25%"` |

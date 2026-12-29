@@ -100,7 +100,7 @@ func ArchivePackageName(archive []byte) (string, error) {
 }
 
 func rejectUnsupported(project *config.ProjectConfig) error {
-	if project.Build.Dockerfile != "" || project.Build.FastBuild {
+	if project.Build.Dockerfile != "" || project.Build.FastBuild || len(project.Build.Args) != 0 || len(project.Build.Secrets) != 0 {
 		return fmt.Errorf("package create does not support build settings; supply a digest-pinned --image or [build].image")
 	}
 	if project.App.CPU != "" || project.App.Domain != "" || project.App.Zone != "" || project.App.Organization != "" {

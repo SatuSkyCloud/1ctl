@@ -96,6 +96,15 @@ memory = "256Mi"
 dockerfile = "Dockerfile"
 ```
 
+If your Dockerfile uses `ARG` or `RUN --mount=type=secret`, add the values:
+```toml
+[build.args]
+APP_VERSION = "1.4.0"
+
+[build.secrets]
+npm_token = { env = "NPM_TOKEN" }   # read from your environment when you deploy
+```
+
 Once a `satusky.toml` exists, you can deploy with just:
 ```bash
 1ctl deploy

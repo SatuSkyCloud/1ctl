@@ -291,6 +291,44 @@ API keys are stored in `~/.satusky/chat.json` (mode 0600), never logged, and nev
 
 > **Default targeting is managed cloud.** Even if you have registered machines, `1ctl deploy` (with no `--machine*` flag) goes to the marketplace. To use your own hardware pass `--machine` or `--machine-tag` explicitly. This changed in v0.8.0.
 
+#### Build arguments and secrets
+
+Pass values to the Dockerfile's `ARG` instructions with `--build-arg`, and tokens or passwords the build needs with `--build-secret`. Both can be repeated:
+
+```bash
+# NAME=value, or NAME alone to take the value from the environment
+1ctl deploy --build-arg APP_VERSION=1.4.0 --build-arg GIT_SHA
+
+# Read the secret from an environment variable or from a file
+1ctl deploy --build-secret id=npm_token,env=NPM_TOKEN
+1ctl deploy --build-secret id=npmrc,src=../secrets/npmrc
+```
+
+Or keep them in `satusky.toml`:
+
+```toml
+[build.args]
+APP_VERSION = "1.4.0"
+
+[build.secrets]
+npm_token = { env = "NPM_TOKEN" }
+npmrc = { file = "../secrets/npmrc" }
+```
+
+A flag overrides the same name in the file. The Dockerfile reads them like this:
+
+```dockerfile
+ARG APP_VERSION
+RUN --mount=type=secret,id=npm_token \
+    NPM_TOKEN="$(cat /run/secrets/npm_token)" npm ci
+```
+
+- Build arguments can be read from the finished image. Never use them for secrets.
+- A secret's value cannot be written on the command line or in `satusky.toml`. A secret is only available to the `RUN` steps that mount it.
+- A relative path starts at the directory you run `1ctl` from. If a secret file is inside the project, list it in `.dockerignore`, or it is uploaded with the source code too.
+- Limits: 100 arguments and 20 secrets, 64 KiB for each value, and 256 KiB in total.
+- The flags are refused with a pre-built image (`--image`), because nothing is built.
+
 #### Container user
 
 SatuSky never runs a container as root. If the image has no `USER`, or has `USER root` or a named user such as `USER node`, SatuSky runs it as uid 1000. An image with a numeric `USER` runs as that uid. To pick the uid yourself, set `run_as_user` under `[app]` in `satusky.toml`.

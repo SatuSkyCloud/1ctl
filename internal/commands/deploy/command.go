@@ -26,6 +26,8 @@ const (
 	flagDockerfile         = "dockerfile"
 	flagImage              = "image"
 	flagFast               = "fast"
+	flagBuildArg           = "build-arg"
+	flagBuildSecret        = "build-secret"
 	flagPort               = "port"
 	flagEnv                = "env"
 	flagVolumeSize         = "volume-size"
@@ -75,19 +77,23 @@ const (
 
 // DeployInput holds all flags for the main deploy action.
 type DeployInput struct {
-	Name               string
-	CPU                string
-	CPURequest         string
-	CPULimit           string
-	Memory             string
-	Machine            []string
-	MachineTag         string
-	Domain             string
-	Organization       string
-	HealthPath         string
-	Dockerfile         string
-	Image              string
-	Fast               bool
+	Name         string
+	CPU          string
+	CPURequest   string
+	CPULimit     string
+	Memory       string
+	Machine      []string
+	MachineTag   string
+	Domain       string
+	Organization string
+	HealthPath   string
+	Dockerfile   string
+	Image        string
+	Fast         bool
+	// BuildArgs and BuildSecrets hold the flags as typed; resolveBuildInputs
+	// parses them and reads the values.
+	BuildArgs          []string
+	BuildSecrets       []string
 	Port               int
 	Env                []string
 	VolumeSize         string
@@ -280,6 +286,12 @@ Examples:
    1ctl deploy --name api --port 8080 --memory 512Mi
    1ctl deploy --image ghcr.io/acme/api:v1 --port 8080
    1ctl deploy --machine-tag production --port 8080
+   1ctl deploy --build-arg APP_VERSION=1.4.0
+   1ctl deploy --build-secret id=npm_token,env=NPM_TOKEN
+
+Build arguments and secrets can also be set in satusky.toml, under [build.args]
+and [build.secrets]. A flag overrides the same name in the file. Build arguments
+can be read from the finished image, so pass tokens and passwords as secrets.
 
 To manage a deployed application, use "1ctl app".`,
 		Flags: deployFlags(&in),
@@ -317,6 +329,8 @@ func deployFlags(in *DeployInput) []cli.Flag {
 		optionalStringVal(flagDockerfile, "Dockerfile path for cloud build (default: Dockerfile)", "Dockerfile", &in.Dockerfile),
 		optionalString(flagImage, "Pre-built image reference — skips cloud build entirely", &in.Image),
 		optionalBool(flagFast, "Use the accelerated cloud build backend (ignored when --image is set)", &in.Fast),
+		optionalRawList(flagBuildArg, "Build argument for the Dockerfile (format: NAME=value, or NAME to take the value from the environment). Not for secrets. Repeatable.", &in.BuildArgs),
+		optionalRawList(flagBuildSecret, "Build secret for RUN --mount=type=secret (format: id=<id>,env=<VAR> or id=<id>,src=<file>). Repeatable.", &in.BuildSecrets),
 		// ── App ──
 		optionalString(flagName, "Application name (auto-detected from satusky.toml or git remote)", &in.Name),
 		optionalIntVal(flagPort, "Application port", 8080, &in.Port),

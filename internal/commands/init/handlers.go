@@ -3,12 +3,16 @@ package init
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"1ctl/internal/config"
 	"1ctl/internal/utils"
+
+	"github.com/BurntSushi/toml"
 )
 
 func handleInit(ctx context.Context, in initInput) error {
@@ -87,6 +91,11 @@ func handleInit(ctx context.Context, in initInput) error {
 	} else {
 		lines = append(lines, "  # fast_build = false       # opt into accelerated cloud builds")
 	}
+	buildInputs, err := buildInputLines(base.Build)
+	if err != nil {
+		return utils.NewError(fmt.Sprintf("failed to write %s: %s", filename, err.Error()), nil)
+	}
+	lines = append(lines, buildInputs...)
 
 	// [checks] section
 	lines = append(lines, "", "[checks]")
@@ -170,6 +179,52 @@ func handleInit(ctx context.Context, in initInput) error {
 		utils.PrintInfo("Edit satusky.toml, then run: 1ctl deploy")
 	}
 	return nil
+}
+
+// buildInputLines renders [build.args] and [build.secrets], or commented
+// examples when the base config has none.
+func buildInputLines(build config.BuildConfig) ([]string, error) {
+	lines := []string{""}
+	if len(build.Args) > 0 {
+		lines = append(lines, "[build.args]")
+		for _, name := range slices.Sorted(maps.Keys(build.Args)) {
+			entry, err := tomlEntry(name, build.Args[name])
+			if err != nil {
+				return nil, err
+			}
+			lines = append(lines, "  "+entry)
+		}
+	} else {
+		lines = append(lines,
+			"# [build.args]              # values for ARG in the Dockerfile; not for secrets",
+			"#   APP_VERSION = \"1.0.0\"")
+	}
+	lines = append(lines, "")
+	if len(build.Secrets) > 0 {
+		lines = append(lines, "[build.secrets]")
+		for _, id := range slices.Sorted(maps.Keys(build.Secrets)) {
+			key, value := "env", build.Secrets[id].Env
+			if value == "" {
+				key, value = "file", build.Secrets[id].File
+			}
+			entry, err := tomlEntry(key, value)
+			if err != nil {
+				return nil, err
+			}
+			lines = append(lines, fmt.Sprintf("  %q = { %s }", id, entry))
+		}
+	} else {
+		lines = append(lines,
+			"# [build.secrets]           # read at deploy time for RUN --mount=type=secret,id=npm_token",
+			"#   npm_token = { env = \"NPM_TOKEN\" }")
+	}
+	return lines, nil
+}
+
+// tomlEntry returns key = "value" with TOML escaping.
+func tomlEntry(key, value string) (string, error) {
+	data, err := toml.Marshal(map[string]string{key: value})
+	return strings.TrimSpace(string(data)), err
 }
 
 // quoteEach wraps each string in double quotes.

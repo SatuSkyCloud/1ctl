@@ -428,7 +428,7 @@ func TestSubmitRemoteBuild(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, _, err := submitRemoteBuild(tt.dockerfilePath, tt.projectName, false)
+			_, _, err := submitRemoteBuild(DeploymentOptions{DockerfilePath: tt.dockerfilePath}, tt.projectName)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("submitRemoteBuild() error = %v, wantErr %v", err, tt.wantErr)
 			}

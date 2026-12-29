@@ -192,6 +192,12 @@ matters; platform defaults cover the rest. The canonical shape:
   dockerfile = "Dockerfile"  # default; omit for non-Docker builds handled by the builder
   # fast_build = true         # accelerated cloud builder
 
+# Only when the Dockerfile needs them:
+# [build.args]                # ARG values; readable in the image, never secrets
+#   APP_VERSION = "1.0.0"
+# [build.secrets]             # for RUN --mount=type=secret,id=npm_token
+#   npm_token = { env = "NPM_TOKEN" }   # or { file = "path" }; never the value itself
+
 [checks]
   health_path = "/health"   # enables zero-downtime readiness + smoke checks
 
