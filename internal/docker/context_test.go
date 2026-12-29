@@ -110,6 +110,25 @@ func TestPackageContextKeepsDockerfileInsideIgnoredFolder(t *testing.T) {
 	}
 }
 
+// An ignored folder is still searched when a "!" pattern can match inside it.
+func TestPackageContextReincludesFileInIgnoredFolder(t *testing.T) {
+	dir := t.TempDir()
+	writeProject(t, dir, map[string]string{
+		"Dockerfile":            "FROM node:20\n",
+		".dockerignore":         "docs/\n!docs/api/openapi.json\n",
+		"docs/guide.txt":        "ignored\n",
+		"docs/api/openapi.json": "{}\n",
+		"docs/api/notes.txt":    "ignored\n",
+		"src/docs/Home.tsx":     "kept\n",
+	})
+
+	got := packedNames(t, dir, "Dockerfile")
+	want := []string{".dockerignore", "Dockerfile", "docs/api/openapi.json", "src/docs/Home.tsx"}
+	if !equalNames(got, want) {
+		t.Errorf("packed files = %v, want %v", got, want)
+	}
+}
+
 // The path sent to the backend must be the clean, slash-separated path inside
 // the archive, whatever form the user typed.
 func TestDockerfileInContext(t *testing.T) {

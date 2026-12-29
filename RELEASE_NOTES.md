@@ -1,5 +1,19 @@
 # Release Notes
 
+## Version 0.25.1 (29-12-2026)
+
+`1ctl deploy` reads `.dockerignore` the way Docker does.
+
+* A pattern such as `docs/` or `*.md` now only leaves out files at the top of your project. Before,
+  it also removed `src/pages/docs` or `src/content/index.md`, and the build failed or missed files.
+  To leave something out in every folder, write `**/docs` or `**/*.md`.
+* A `!` line can bring back a file inside an ignored folder, for example `docs` with
+  `!docs/openapi.json`.
+* `node_modules`, `.env` files, `.npmrc` and private keys such as `*.pem` are still left out in every
+  folder when `.dockerignore` lists them.
+* More files may be uploaded than before. Check that `.dockerignore` uses `**/` for anything
+  private that is not at the top of your project.
+
 ## Version 0.25.0 (29-12-2026)
 
 `1ctl deploy` can pass build arguments and build secrets to the image build.

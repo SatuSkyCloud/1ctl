@@ -67,10 +67,11 @@ func PackageContext(contextDir, dockerfile string) (string, error) {
 		// Keep the Dockerfile and .dockerignore even if .dockerignore matches
 		// them, as the Docker CLI does. The builder re-applies .dockerignore, so
 		// neither file ends up in the image through COPY . . unless asked for.
-		// Keep walking into an ignored folder only when it holds the Dockerfile.
+		// Keep walking into an ignored folder only when it holds the Dockerfile
+		// or something that a "!" pattern may bring back.
 		alwaysSent := relSlash == dockerfileRel || relSlash == ".dockerignore"
 		if !alwaysSent && shouldIgnore(relSlash, patterns) {
-			if d.IsDir() && !strings.HasPrefix(dockerfileRel, relSlash+"/") {
+			if d.IsDir() && !strings.HasPrefix(dockerfileRel, relSlash+"/") && !mayReinclude(relSlash, patterns) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -235,30 +236,61 @@ func shouldIgnore(relPath string, patterns []string) bool {
 	return ignored
 }
 
-// matchIgnorePattern checks whether relPath matches a single .dockerignore pattern.
+// matchIgnorePattern checks whether relPath, or a folder above it, matches a
+// .dockerignore pattern. As in Docker, a pattern starts at the root of the
+// context: "docs" is the top-level docs folder and not src/docs, and only
+// "**/docs" matches at any depth.
 func matchIgnorePattern(relPath, pattern string) bool {
-	// Handle ** by recursively matching path components.
-	if strings.Contains(pattern, "**") {
-		return matchDoubleGlob(strings.Split(relPath, "/"), strings.Split(pattern, "/"))
-	}
-
-	// Direct match (covers "dir/file" and "*.go" style patterns).
-	if m, _ := filepath.Match(pattern, relPath); m { //nolint:errcheck
-		return true
-	}
-
-	// Basename-only match for patterns without a slash (e.g. "*.go", ".DS_Store").
-	if !strings.Contains(pattern, "/") {
-		if m, _ := filepath.Match(pattern, filepath.Base(relPath)); m { //nolint:errcheck
+	pathParts := strings.Split(relPath, "/")
+	patternParts := strings.Split(pattern, "/")
+	for i := range pathParts {
+		if matchDoubleGlob(pathParts[:i+1], patternParts) {
 			return true
 		}
+		// The one difference from Docker, see matchesAtAnyDepth.
+		if len(patternParts) == 1 && matchesAtAnyDepth(pathParts[i]) {
+			if m, _ := filepath.Match(pattern, pathParts[i]); m { //nolint:errcheck
+				return true
+			}
+		}
 	}
+	return false
+}
 
-	// Directory prefix match: pattern "vendor" should exclude "vendor/pkg/file".
-	if strings.HasPrefix(relPath, strings.TrimRight(pattern, "/")+"/") {
+// matchesAtAnyDepth lists the names for which a pattern without a slash also
+// counts in subfolders. Docker would send a nested .env file, private key or
+// node_modules folder. 1ctl has always left them out, and starting to send them
+// could put a secret in an image or make the upload too large.
+func matchesAtAnyDepth(name string) bool {
+	switch name {
+	case "node_modules", ".git", ".npmrc", ".netrc", ".secrets", ".ssh", ".aws":
 		return true
 	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".pem", ".key", ".p8", ".p12", ".pfx":
+		return true
+	}
+	return strings.HasPrefix(name, ".env")
+}
 
+// mayReinclude reports whether a "!" pattern can match something inside dir, so
+// that an ignored folder still has to be searched.
+func mayReinclude(dir string, patterns []string) bool {
+	dirParts := strings.Split(dir, "/")
+	for _, pattern := range patterns {
+		if !strings.HasPrefix(pattern, "!") {
+			continue
+		}
+		patternParts := strings.Split(pattern[1:], "/")
+		for i, part := range patternParts {
+			if part == "**" || i == len(dirParts) {
+				return true
+			}
+			if m, _ := filepath.Match(part, dirParts[i]); !m { //nolint:errcheck
+				break
+			}
+		}
+	}
 	return false
 }
 

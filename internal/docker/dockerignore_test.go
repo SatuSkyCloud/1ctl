@@ -60,6 +60,42 @@ func TestRootAnchoredNegation(t *testing.T) {
 	}
 }
 
+// A pattern starts at the root of the context, as in Docker. "docs/" used to
+// remove src/pages/docs too, and the build failed on a missing file.
+func TestIgnorePatternDepth(t *testing.T) {
+	tests := []struct {
+		name, dockerignore string
+		ignored, kept      []string
+	}{
+		{"folder", "docs/\n", []string{"docs", "docs/a.txt", "docs/b/c.txt"}, []string{"src/docs", "src/pages/docs/Home.tsx", "docs.go"}},
+		{"file name", "Makefile\n", []string{"Makefile"}, []string{"tools/Makefile"}},
+		{"extension", "*.md\n", []string{"README.md"}, []string{"src/content/index.md"}},
+		{"any depth", "**/docs\n**/*.md\n", []string{"docs/a", "src/docs/a.txt", "src/a.md", "a.md"}, []string{"src/a.txt"}},
+		{"wildcard folder", "*/cache\n", []string{"a/cache", "a/cache/b/c"}, []string{"cache", "a/b/cache"}},
+		{"path", "a/b\n", []string{"a/b", "a/b/c"}, []string{"a/bc", "x/a/b"}},
+		{"everything but one folder", "*\n!src\n", []string{"README.md", "docs/a"}, []string{"src", "src/a.go", "src/b/c.go"}},
+		{"last match wins", "src\n!src/a\nsrc/a/b\n", []string{"src/x", "src/a/b", "src/a/b/c"}, []string{"src/a", "src/a/c"}},
+		{"names kept out at any depth", "node_modules\n.env\n.env.*\n!.env.example\n*.pem\n.npmrc\n",
+			[]string{"node_modules/a", "apps/web/node_modules/a", ".env", "apps/web/.env", "apps/web/.env.local", "certs/a.pem", "web/.npmrc"},
+			[]string{".env.example", "apps/web/.env.example", "src/env.ts"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			patterns := patternsFrom(t, tt.dockerignore)
+			for _, path := range tt.ignored {
+				if !shouldIgnore(path, patterns) {
+					t.Errorf("%q is sent, want it left out", path)
+				}
+			}
+			for _, path := range tt.kept {
+				if shouldIgnore(path, patterns) {
+					t.Errorf("%q is left out, want it sent", path)
+				}
+			}
+		})
+	}
+}
+
 func patternsFrom(t *testing.T, dockerignore string) []string {
 	t.Helper()
 	dir := t.TempDir()
