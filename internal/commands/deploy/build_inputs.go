@@ -48,7 +48,7 @@ func optionalRawList(name, usage string, dest *[]string) *rawListFlag {
 	return &rawListFlag{Name: name, Usage: usage, Destination: dest}
 }
 
-const buildSecretFlagForm = "id=<id>,env=<VAR> or id=<id>,src=<file>"
+const buildSecretFlagForm = "id=<id>,env=<VAR> or id=<id>,src=<file>" // #nosec G101 -- help text, not a credential
 
 // resolveBuildInputs merges the build arguments and secrets of satusky.toml
 // with the flags (a flag wins over the same name) and reads their values.
