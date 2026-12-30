@@ -1,5 +1,14 @@
 # Release Notes
 
+## Version 0.25.2 (30-12-2026)
+
+`1ctl deploy` waits longer for a cloud build when the build did nothing wrong.
+
+* Time in the queue no longer counts against the 15 minutes a build may take.
+* If a build is interrupted on the server and starts again, it gets a full 15 minutes again, and
+  the output says so. The whole wait is at most 45 minutes.
+* When the wait does end, the message shows how to keep following the build.
+
 ## Version 0.25.1 (29-12-2026)
 
 `1ctl deploy` reads `.dockerignore` the way Docker does.

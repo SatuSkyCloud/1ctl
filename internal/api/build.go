@@ -42,6 +42,7 @@ type BuildStatusResponse struct {
 	ImageArch    string `json:"image_arch"`    // "amd64", "arm64", or "" if detection failed
 	Logs         string `json:"logs"`          // accumulated build stdout
 	ErrorMessage string `json:"error_message"` // populated when Status == "failed"
+	Attempt      int    `json:"attempt"`       // goes up when the build starts again; 0 from an older API
 }
 
 // BuildSummary is one row of GET /v1/cli/builds. It has no log or error text;
@@ -232,19 +233,17 @@ type BuildResult struct {
 // WaitForBuildResult polls the cloud-build job until completion, streaming
 // new log lines to progressWriter, and returns the BuildResult (image ref +
 // detected image architecture).
+//
+// A build waits its turn and can start again on the server. Neither counts
+// against the time one run may take; buildMaxWait bounds the whole wait.
 func WaitForBuildResult(buildID string, progressWriter io.Writer) (*BuildResult, error) {
-	const (
-		pollInterval = 3 * time.Second
-		maxWait      = 15 * time.Minute
-	)
-
-	deadline := time.Now().Add(maxWait)
-	ticker := time.NewTicker(pollInterval)
+	deadline := newBuildDeadline(time.Now())
+	ticker := time.NewTicker(buildPollInterval)
 	defer ticker.Stop()
 
-	var logOffset int
+	var printed string
 
-	for time.Now().Before(deadline) {
+	for time.Now().Before(deadline.at) {
 		<-ticker.C
 
 		status, err := GetBuildStatus(buildID)
@@ -252,15 +251,22 @@ func WaitForBuildResult(buildID string, progressWriter io.Writer) (*BuildResult,
 			continue
 		}
 
-		if len(status.Logs) > logOffset {
-			newLogs := status.Logs[logOffset:]
+		if deadline.observe(time.Now(), status.Status, status.Attempt) {
+			if _, err := fmt.Fprintln(progressWriter, "  The build was interrupted and is starting again."); err != nil {
+				return nil, utils.NewError(fmt.Sprintf("failed to write build log: %s", err.Error()), nil)
+			}
+		}
+
+		if status.Logs != printed {
+			// A new run replaces the log, so print it from its start.
+			newLogs := strings.TrimPrefix(status.Logs, printed)
 			scanner := bufio.NewScanner(strings.NewReader(newLogs))
 			for scanner.Scan() {
 				if _, err := fmt.Fprintf(progressWriter, "  %s\n", scanner.Text()); err != nil {
 					return nil, utils.NewError(fmt.Sprintf("failed to write build log: %s", err.Error()), nil)
 				}
 			}
-			logOffset = len(status.Logs)
+			printed = status.Logs
 		}
 
 		switch status.Status {
@@ -275,7 +281,41 @@ func WaitForBuildResult(buildID string, progressWriter io.Writer) (*BuildResult,
 		}
 	}
 
-	return nil, utils.NewError(fmt.Sprintf("cloud build timed out after %v", maxWait), nil)
+	return nil, utils.NewError(fmt.Sprintf("cloud build did not finish after %v; follow it with \"1ctl builds logs --follow %s\"",
+		time.Since(deadline.started).Round(time.Minute), buildID), nil)
+}
+
+const (
+	buildPollInterval = 3 * time.Second
+	// buildRunLimit is how long one run of a build may take.
+	buildRunLimit = 15 * time.Minute
+	// buildMaxWait bounds the wait with queueing and restarts included.
+	buildMaxWait = 45 * time.Minute
+)
+
+// buildDeadline is the moment to stop waiting for a build.
+type buildDeadline struct {
+	started time.Time
+	at      time.Time
+	attempt int
+}
+
+func newBuildDeadline(now time.Time) *buildDeadline {
+	return &buildDeadline{started: now, at: now.Add(buildRunLimit)}
+}
+
+// observe gives the build a full run from now while it is queued or when it
+// started again. It reports whether the build started again.
+func (d *buildDeadline) observe(now time.Time, status string, attempt int) bool {
+	restarted := d.attempt > 0 && attempt > d.attempt
+	if status == "queued" || attempt > d.attempt {
+		d.at = now.Add(buildRunLimit)
+		if limit := d.started.Add(buildMaxWait); d.at.After(limit) {
+			d.at = limit
+		}
+	}
+	d.attempt = max(d.attempt, attempt)
+	return restarted
 }
 
 // buildContextTooLargeError explains an HTTP 413 from the build upload. The
