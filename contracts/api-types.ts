@@ -81,6 +81,7 @@ export interface BuildStatusResponse {
   image_arch: string;
   logs: string;
   error_message: string;
+  attempt: number /* int */;
 }
 export interface BuildSummary {
   build_id: string;
